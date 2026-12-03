@@ -2,9 +2,7 @@
 /build
 /app/build
 /glycar-api/build
-/psd-widget-module/build
 /app/release
-/psd-widget-module/release
 .gradle
 .kotlin
 .cxx
@@ -35,3 +33,5 @@ keystore.properties
 # ───── Прочее ─────
 /docs/superpowers
 *.log
+/psd-widget-overlay/build
+/psd-widget-overlay/magisk/system

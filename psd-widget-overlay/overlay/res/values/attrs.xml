@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Копия атрибутов лаунчера (res/values/attrs.xml), которые читает whitelist.
+  Имена и форматы обязаны совпадать с лаунчером: по имени Android 11 связывает
+  атрибут overlay с атрибутом лаунчера, иначе obtainStyledAttributes их не увидит.
+-->
+<resources>
+    <attr name="displayType" format="integer">
+        <enum name="csd" value="0" />
+        <enum name="psd" value="1" />
+    </attr>
+    <attr name="name" format="string" />
+    <attr name="packageName" format="string" />
+    <attr name="widgetClassName" format="string" />
+    <attr name="widgetPackageName" format="string" />
+</resources>

@@ -1,0 +1,5 @@
+com.geely.monjaro.psdwidget.overlay:attr/displayType = 0x7f0400e4
+com.geely.monjaro.psdwidget.overlay:attr/name = 0x7f0401e6
+com.geely.monjaro.psdwidget.overlay:attr/packageName = 0x7f0401f7
+com.geely.monjaro.psdwidget.overlay:attr/widgetClassName = 0x7f0402e8
+com.geely.monjaro.psdwidget.overlay:attr/widgetPackageName = 0x7f0402ea

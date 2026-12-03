@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Оригинал из oneOS_Launcher3 1.0.20240929G(181) + наши виджеты в <psd>.
+  Overlay заменяет файл целиком: при обновлении лаунчера сверить с новым оригиналом.
+-->
+<whitelist
+  xmlns:launcher="http://schemas.android.com/apk/res-auto">
+    <app launcher:name="自动泊车(kx11)" launcher:packageName="com.ecarx.xcapa" />
+    <app launcher:name="360全景影像(kx11)" launcher:packageName="com.ecarx.parking" />
+    <app launcher:name="自动泊车(ex11)" launcher:packageName="com.ecarx.pas.apa" />
+    <app launcher:name="360全景影像(ex11)" launcher:packageName="com.ecarx.pas.avm" />
+    <app launcher:name="爱趣听" launcher:packageName="com.tencent.wecarflow" />
+    <app launcher:name="settings" launcher:packageName="com.geely.settings" />
+    <app launcher:name="GMC" launcher:packageName="com.logstas.myregion" />
+    <psd>
+        <appwidget launcher:displayType="psd" launcher:name="Navi" launcher:widgetClassName="com.geely.naviserviceui.widget.NaviGuide2X1MapPSDWidget" launcher:widgetPackageName="com.geely.naviserviceui" />
+        <appwidget launcher:displayType="psd" launcher:name="Music" launcher:widgetClassName="com.geely.mediawidget.customwidget.PsdMusicSourceWidgetProvider" launcher:widgetPackageName="com.geely.mediawidget" />
+        <appwidget launcher:displayType="psd" launcher:name="Sound" launcher:widgetClassName="com.geely.settings.view.widget.GlySoundEffectWidgetProvider" launcher:widgetPackageName="com.geely.settings" />
+        <appwidget launcher:displayType="psd" launcher:name="Lamp" launcher:widgetClassName="com.geely.settings.view.widget.GlyAtmosphereLampWidgetProvider" launcher:widgetPackageName="com.geely.settings" />
+        <appwidget launcher:displayType="psd" launcher:name="PassengerSeatMemory" launcher:widgetClassName="com.geely.geely_monjaro_widgets.widget.seat.PassengerSeatMemoryWidgetProvider" launcher:widgetPackageName="com.geely.geely_monjaro_widgets" />
+        <appwidget launcher:displayType="psd" launcher:name="PassengerSeatHeat" launcher:widgetClassName="com.geely.geely_monjaro_widgets.widget.climate.PassengerSeatHeatWidgetProvider" launcher:widgetPackageName="com.geely.geely_monjaro_widgets" />
+        <appwidget launcher:displayType="psd" launcher:name="PassengerSeatVent" launcher:widgetClassName="com.geely.geely_monjaro_widgets.widget.climate.PassengerSeatVentWidgetProvider" launcher:widgetPackageName="com.geely.geely_monjaro_widgets" />
+        <appwidget launcher:displayType="psd" launcher:name="Fuel" launcher:widgetClassName="com.geely.geely_monjaro_widgets.widget.fuel.FuelWidgetProvider" launcher:widgetPackageName="com.geely.geely_monjaro_widgets" />
+    </psd>
+</whitelist>
