@@ -75,8 +75,8 @@ class CarStateService : Service() {
 
     /**
      * Доставляет действие клика провайдеру виджета уже в «тёплом» процессе.
-     * Запуск через getForegroundService не задерживается системой (в отличие от
-     * broadcast в закэшированный процесс), поэтому клики срабатывают сразу.
+     * FLAG_RECEIVER_FOREGROUND обязателен: без него broadcast идёт в общую фоновую
+     * очередь, где чужой медленный receiver задерживает клик до 60с (таймаут очереди).
      */
     private fun relayToProvider(intent: Intent) {
         val target = intent.getStringExtra(EXTRA_TARGET) ?: return
@@ -84,6 +84,7 @@ class CarStateService : Service() {
         val forward = Intent(relayAction).apply {
             component = ComponentName(this@CarStateService, target)
             intent.extras?.let { putExtras(it) }
+            addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
         }
         sendBroadcast(forward)
     }
