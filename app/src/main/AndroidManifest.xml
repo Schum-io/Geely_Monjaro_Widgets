@@ -161,6 +161,18 @@
                 android:resource="@xml/rear_defrost_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".widget.drive.HillDescentWidgetProvider"
+            android:exported="false"
+            android:label="@string/hill_descent_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/hill_descent_widget_info" />
+        </receiver>
+
         <!-- Лаунчер берёт подпись группы в списке виджетов из подписи последнего
              провайдера пакета, поэтому последний — с именем приложения. -->
         <receiver

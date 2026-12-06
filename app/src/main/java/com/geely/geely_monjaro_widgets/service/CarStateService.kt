@@ -27,6 +27,7 @@ import com.geely.geely_monjaro_widgets.widget.climate.PassengerSeatVentWidgetPro
 import com.geely.geely_monjaro_widgets.widget.climate.RearDefrostWidgetProvider
 import com.geely.geely_monjaro_widgets.widget.climate.RecirculationWidgetProvider
 import com.geely.geely_monjaro_widgets.widget.climate.SteeringWheelHeatWidgetProvider
+import com.geely.geely_monjaro_widgets.widget.drive.HillDescentWidgetProvider
 import com.geely.geely_monjaro_widgets.widget.fuel.FuelWidgetProvider
 import com.geely.geely_monjaro_widgets.widget.seat.DriverSeatMemoryWidgetProvider
 import com.geely.geely_monjaro_widgets.widget.seat.PassengerSeatMemoryWidgetProvider
@@ -127,6 +128,7 @@ class CarStateService : Service() {
         CarProperties.STEERING_WHEEL_HEATING -> listOf(SteeringWheelHeatWidgetProvider::class.java)
         CarProperties.AIR_CIRCULATION -> listOf(RecirculationWidgetProvider::class.java)
         CarProperties.DEFROST_REAR -> listOf(RearDefrostWidgetProvider::class.java)
+        CarProperties.HDC_SWITCH -> listOf(HillDescentWidgetProvider::class.java)
         CarProperties.SEAT_POSITION_RESTORE -> listOf(
             DriverSeatMemoryWidgetProvider::class.java,
             PassengerSeatMemoryWidgetProvider::class.java,

@@ -29,6 +29,7 @@ object CarProperties {
             SEAT_POSITION_RESTORE,
             AIR_CIRCULATION,
             DEFROST_REAR,
+            HDC_SWITCH,
         )
 
     /** Сенсоры, за которыми следим: топливо и состояния, от которых зависит климат. */
@@ -151,6 +152,10 @@ object CarProperties {
     // ───── Обогрев заднего стекла ─────
     /** Обогрев заднего стекла — toggle 0/1, без areaId. */
     const val DEFROST_REAR = 0x10040300
+
+    // ───── Помощь при спуске ─────
+    /** SETTING_FUNC_HDC_SWITCH — toggle 0/1, без зоны (кнопка штатной панели управления). */
+    const val HDC_SWITCH = 0x20060500
 
     // ───── Готовность функций ─────
     /**
