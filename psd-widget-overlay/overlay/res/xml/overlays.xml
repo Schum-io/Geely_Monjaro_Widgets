@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Карта overlay (android:resourcesMap, Android 11+). Без неё Android 11 переводит ссылки
+  XML на наши attr во внутренний id overlay, и лаунчер не узнаёт атрибуты whitelist.
+  С картой эти ссылки переписываются в id атрибутов лаунчера.
+-->
+<overlay>
+    <item target="xml/widget_whitelist" value="@xml/widget_whitelist" />
+    <item target="attr/displayType" value="@attr/displayType" />
+    <item target="attr/name" value="@attr/name" />
+    <item target="attr/packageName" value="@attr/packageName" />
+    <item target="attr/widgetClassName" value="@attr/widgetClassName" />
+    <item target="attr/widgetPackageName" value="@attr/widgetPackageName" />
+</overlay>

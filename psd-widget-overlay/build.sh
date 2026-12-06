@@ -21,7 +21,6 @@ mkdir -p "$OUT" "$APK_DIR"
     --manifest overlay/AndroidManifest.xml \
     -I "$ANDROID_JAR" \
     --min-sdk-version 30 --target-sdk-version 30 \
-    --stable-ids overlay/stable-ids.txt \
     -0 arsc \
     "$OUT/res.zip"
 "$BT/zipalign" -p -f 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"

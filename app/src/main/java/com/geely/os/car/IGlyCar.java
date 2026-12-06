@@ -1,6 +1,9 @@
 package com.geely.os.car;
 
 public interface IGlyCar {
+    /** Есть ли сейчас связь с сервисом машины (без неё чтение даёт 0, запись — false). */
+    boolean isConnected();
+
     int getIntProperty(int propertyId, int areaId);
     boolean setIntProperty(int propertyId, int areaId, int value);
 
@@ -28,13 +31,11 @@ public interface IGlyCar {
 
     /** Подписка на изменения значений указанных свойств. */
     boolean registerValueWatcher(int[] propertyIds, GlyCarValueWatcher watcher);
-    /** Снять ранее зарегистрированную подписку. */
-    void unregisterValueWatcher();
+    /** Снять подписку, ранее зарегистрированную с этим [watcher]. */
+    void unregisterValueWatcher(GlyCarValueWatcher watcher);
 
     /** Подписка на изменения значений указанных сенсоров (например уровень топлива). */
     boolean registerSensorWatcher(int[] sensorTypes, GlyCarSensorWatcher watcher);
-    /** Снять ранее зарегистрированную подписку на сенсоры. */
-    void unregisterSensorWatcher();
-
-    void disconnect();
+    /** Снять подписку на сенсоры, ранее зарегистрированную с этим [watcher]. */
+    void unregisterSensorWatcher(GlyCarSensorWatcher watcher);
 }

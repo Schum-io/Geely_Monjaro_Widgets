@@ -6,6 +6,7 @@
     <overlay
         android:targetPackage="com.android.launcher3"
         android:isStatic="true"
+        android:resourcesMap="@xml/overlays"
         android:priority="100" />
 
     <application android:hasCode="false" />

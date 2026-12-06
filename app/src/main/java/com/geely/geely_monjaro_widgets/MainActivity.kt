@@ -36,16 +36,17 @@ import androidx.compose.ui.unit.dp
 import com.geely.geely_monjaro_widgets.core.CarProperties
 import com.geely.geely_monjaro_widgets.core.ModeConfig
 import com.geely.geely_monjaro_widgets.ui.theme.Geely_Monjaro_WidgetsTheme
-import com.geely.os.car.ConnectionListener
 import com.geely.os.car.GlyCar
+import com.geely.os.car.GlyCarSensorWatcher
+import com.geely.os.car.GlyCarValueWatcher
 import com.geely.os.car.IGlyCar
 
 /**
  * Экран-хаб управления функциями машины. Дублирует возможности виджетов.
  *
- * Держит собственное соединение, пока экран открыт (connect в onResume, disconnect
- * в onPause), и на время открытия подписывается на те же свойства, что и фоновый
- * CarStateService — чтобы правки из штатного меню сразу отражались на экране.
+ * Пока экран открыт (onResume..onPause), подписывается на те же свойства, что и
+ * фоновый CarStateService, через общее соединение процесса — чтобы правки из штатного
+ * меню сразу отражались на экране.
  */
 class MainActivity : ComponentActivity() {
 
@@ -121,39 +122,29 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val valueWatcher = GlyCarValueWatcher { _, _ -> runOnUiThread { readState() } }
+    private val sensorWatcher = GlyCarSensorWatcher { _, _ -> runOnUiThread { readState() } }
+
     override fun onResume() {
         super.onResume()
-        car = GlyCar.create(this, object : ConnectionListener {
-            override fun onConnected() {
-                car?.registerValueWatcher(CarProperties.WATCHED_PROPERTIES) { _, _ ->
-                    runOnUiThread { readState() }
-                }
-                car?.registerSensorWatcher(CarProperties.WATCHED_SENSORS) { _, _ ->
-                    runOnUiThread { readState() }
-                }
-                runOnUiThread {
-                    connected.value = true
-                    readState()
-                }
-            }
-
-            override fun onDisConnected() = runOnUiThread {
-                connected.value = false
-            }
-        })
+        val c = GlyCar.get(this)
+        car = c
+        c.registerValueWatcher(CarProperties.WATCHED_PROPERTIES, valueWatcher)
+        c.registerSensorWatcher(CarProperties.WATCHED_SENSORS, sensorWatcher)
+        readState()
     }
 
     override fun onPause() {
         super.onPause()
-        car?.unregisterValueWatcher()
-        car?.unregisterSensorWatcher()
-        car?.disconnect()
+        car?.unregisterValueWatcher(valueWatcher)
+        car?.unregisterSensorWatcher(sensorWatcher)
         car = null
         connected.value = false
     }
 
     private fun readState() {
         val c = car ?: return
+        connected.value = c.isConnected
         wiperServiceOn.value =
             c.getIntProperty(CarProperties.WIPER_SERVICE_POSITION, CarProperties.AREA_FRONT_WIPER) == 1
         val state = c.getIntProperty(CarProperties.TRUNK_STATE, CarProperties.AREA_TRUNK)

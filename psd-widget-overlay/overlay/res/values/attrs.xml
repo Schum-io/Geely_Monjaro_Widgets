@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Копия атрибутов лаунчера (res/values/attrs.xml), которые читает whitelist.
-  Имена и форматы обязаны совпадать с лаунчером: по имени Android 11 связывает
-  атрибут overlay с атрибутом лаунчера, иначе obtainStyledAttributes их не увидит.
+  Имена и форматы обязаны совпадать с лаунчером; связь с его атрибутами задаёт
+  xml/overlays.xml.
 -->
 <resources>
     <attr name="displayType" format="integer">

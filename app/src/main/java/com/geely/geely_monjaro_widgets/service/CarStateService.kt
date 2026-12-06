@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.appwidget.AppWidgetManager
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -13,8 +14,9 @@ import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
 import android.os.IBinder
-import android.os.SystemClock
+import android.os.Looper
 import android.util.Log
 import com.geely.geely_monjaro_widgets.R
 import com.geely.geely_monjaro_widgets.core.CarProperties
@@ -30,7 +32,6 @@ import com.geely.geely_monjaro_widgets.widget.seat.DriverSeatMemoryWidgetProvide
 import com.geely.geely_monjaro_widgets.widget.seat.PassengerSeatMemoryWidgetProvider
 import com.geely.geely_monjaro_widgets.widget.trunk.TrunkWidgetProvider
 import com.geely.geely_monjaro_widgets.widget.wipers.WiperServiceWidgetProvider
-import com.geely.os.car.ConnectionListener
 import com.geely.os.car.GlyCar
 import com.geely.os.car.GlyCarSensorWatcher
 import com.geely.os.car.GlyCarValueWatcher
@@ -46,92 +47,56 @@ import com.geely.os.car.IGlyCar
  */
 class CarStateService : Service() {
 
-    private var car: IGlyCar? = null
+    private lateinit var car: IGlyCar
 
-    /** Когда в последний раз начинали подключение — чтобы не рвать попытку «в полёте». */
-    private var lastConnectAttemptAt = 0L
-
-    /** Свойства, за которыми следим; провайдеры, зависящие от них, — в [providersFor]. */
-    private val watchedProperties = CarProperties.WATCHED_PROPERTIES
-
-    /** Сенсоры, за которыми следим (топливо — обновляет FuelWidgetProvider). */
-    private val watchedSensors = CarProperties.WATCHED_SENSORS
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
         startForegroundNotification()
-        connect()
+        car = GlyCar.get(this)
+        car.registerValueWatcher(CarProperties.WATCHED_PROPERTIES, watcher)
+        car.registerSensorWatcher(CarProperties.WATCHED_SENSORS, sensorWatcher)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // Не только когда моста нет, но и когда связь разорвана: liveCar сбрасывается
-        // в onDisConnected, а car при этом остаётся не-null.
-        if (car == null || liveCar == null) reconnectIfStale()
         if (intent?.action == ACTION_RELAY) relayToProvider(intent)
         return START_STICKY
     }
 
-    /**
-     * Доставляет действие клика провайдеру виджета уже в «тёплом» процессе.
-     * FLAG_RECEIVER_FOREGROUND обязателен: без него broadcast идёт в общую фоновую
-     * очередь, где чужой медленный receiver задерживает клик до 60с (таймаут очереди).
-     */
+    /** Доставляет действие клика провайдеру виджета уже в «тёплом» процессе. */
     private fun relayToProvider(intent: Intent) {
         val target = intent.getStringExtra(EXTRA_TARGET) ?: return
         val relayAction = intent.getStringExtra(EXTRA_RELAY_ACTION) ?: return
         val forward = Intent(relayAction).apply {
             component = ComponentName(this@CarStateService, target)
             intent.extras?.let { putExtras(it) }
-            addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
         }
-        sendBroadcast(forward)
+        deliver(forward)
+    }
+
+    /**
+     * Вызывает провайдер напрямую, как штатный климат вызывает команду из обработчика
+     * нажатия. sendBroadcast шёл через системную очередь, которая в первые минуты после
+     * запуска машины задерживала клик. goAsync() вне broadcast возвращает null — CarCommand
+     * это допускает.
+     */
+    private fun deliver(intent: Intent) {
+        try {
+            val provider = Class.forName(intent.component!!.className)
+                .getDeclaredConstructor().newInstance() as BroadcastReceiver
+            provider.onReceive(this, intent)
+        } catch (t: Throwable) {
+            Log.w(TAG, "deliver ${intent.action} to ${intent.component} failed", t)
+        }
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        liveCar = null
-        car?.unregisterValueWatcher()
-        car?.unregisterSensorWatcher()
-        car?.disconnect()
-        car = null
-    }
-
-    /**
-     * Пересоздаёт мост, если предыдущая попытка подключения уже «протухла».
-     * onStartCommand вызывается на каждый клик, поэтому без этой защиты мы рвали бы
-     * соединение, которое ещё только устанавливается, и оно не поднялось бы никогда.
-     */
-    private fun reconnectIfStale() {
-        if (SystemClock.elapsedRealtime() - lastConnectAttemptAt < CONNECT_GRACE_MS) return
-        val previous = car
-        if (previous != null) {
-            try {
-                previous.unregisterValueWatcher()
-                previous.unregisterSensorWatcher()
-                previous.disconnect()
-            } catch (t: Throwable) {
-                Log.w(TAG, "cleanup of previous connection failed", t)
-            }
-            car = null
-        }
-        connect()
-    }
-
-    private fun connect() {
-        lastConnectAttemptAt = SystemClock.elapsedRealtime()
-        car = GlyCar.create(applicationContext, object : ConnectionListener {
-            override fun onConnected() {
-                car?.registerValueWatcher(watchedProperties, watcher)
-                car?.registerSensorWatcher(watchedSensors, sensorWatcher)
-                liveCar = car
-            }
-
-            override fun onDisConnected() {
-                liveCar = null
-            }
-        })
+        car.unregisterValueWatcher(watcher)
+        car.unregisterSensorWatcher(sensorWatcher)
     }
 
     private val watcher = GlyCarValueWatcher { propertyId, _ ->
@@ -166,16 +131,18 @@ class CarStateService : Service() {
         else -> emptyList()
     }
 
-    /** Триггерит onUpdate провайдера — он перечитает состояние и перерисуется. */
-    private fun updateProvider(provider: Class<*>) {
+    /**
+     * Триггерит onUpdate провайдера — он перечитает состояние и перерисуется. Watcher
+     * зовёт нас с потока ECarX, а провайдеры рассчитаны на главный поток.
+     */
+    private fun updateProvider(provider: Class<*>) = mainHandler.post {
         val manager = AppWidgetManager.getInstance(this)
         val ids = manager.getAppWidgetIds(ComponentName(this, provider))
-        if (ids.isEmpty()) return
-        val intent = Intent(this, provider).apply {
+        if (ids.isEmpty()) return@post
+        deliver(Intent(this, provider).apply {
             action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
-        }
-        sendBroadcast(intent)
+        })
     }
 
     private fun startForegroundNotification() {
@@ -204,16 +171,9 @@ class CarStateService : Service() {
     }
 
     companion object {
-        @Volatile
-        var liveCar: IGlyCar? = null
-            private set
-
         private const val TAG = "CarStateService"
         private const val CHANNEL_ID = "car_state_sync"
         private const val NOTIFICATION_ID = 1
-
-        /** Сколько ждём результата подключения, прежде чем считать попытку протухшей. */
-        private const val CONNECT_GRACE_MS = 10_000L
 
         private const val ACTION_RELAY = "com.geely.geely_monjaro_widgets.action.RELAY"
         private const val EXTRA_TARGET = "com.geely.geely_monjaro_widgets.extra.TARGET"
