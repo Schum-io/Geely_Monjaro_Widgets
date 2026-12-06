@@ -1,5 +1,7 @@
 package com.geely.geely_monjaro_widgets.core
 
+import com.geely.os.car.IGlyCar
+
 /**
  * Идентификаторы свойств, зон и значений API машины Geely Monjaro.
  */
@@ -29,9 +31,9 @@ object CarProperties {
             DEFROST_REAR,
         )
 
-    /** Сенсоры, за которыми следим (топливо). */
+    /** Сенсоры, за которыми следим: топливо и состояния, от которых зависит климат. */
     val WATCHED_SENSORS: IntArray
-        get() = intArrayOf(SENSOR_FUEL_PERCENTAGE, SENSOR_FUEL_LEVEL)
+        get() = intArrayOf(SENSOR_FUEL_PERCENTAGE, SENSOR_FUEL_LEVEL, SENSOR_IGNITION, SENSOR_CAR_MODE)
 
     // ───── Дворники ─────
     /** GlyCarPropertyIds.SETTING_FUNC_WINDSCREEN_SERVICE_POSITION */
@@ -64,17 +66,29 @@ object CarProperties {
     const val TRUNK_STATE_STOP_MIN_POSITION = 0x2c020611
 
     /**
-     * Считается ли багажник «открытым или открывающимся» — для toggle-виджета
-     * (в этом случае команда должна закрывать). Неизвестное состояние (UNKNOWN от самой
-     * машины либо сентинел 0xFF) трактуем как «закрыт»: нажатие пошлёт «открыть».
+     * Рисовать ли багажник открытым — как карточка штатной панели (setTrunkStatus): закрытым
+     * только полностью закрытый и неизвестный (UNKNOWN и сентинел 0xFF); в движении — открыт.
      */
-    fun isTrunkOpenish(state: Int): Boolean = when (state) {
-        TRUNK_STATE_FULL_OPEN,
+    fun isTrunkOpen(state: Int): Boolean =
+        state != TRUNK_STATE_FULL_CLOSE && state != TRUNK_STATE_UNKNOWN && !isUnavailable(state)
+
+    /**
+     * Команда по нажатию — таблица штатной панели (TrunkFunctionToggle): в движении — пауза;
+     * из полузакрытого — открыть, только если последняя пауза была при закрытии
+     * ([pausedWhileClosing]); неизвестное состояние — закрыть.
+     */
+    fun trunkCommand(state: Int, pausedWhileClosing: Boolean): Int = when (state) {
+        TRUNK_STATE_FULL_CLOSE,
+        TRUNK_STATE_STOP_DURING_CLOSE,
+        TRUNK_STATE_STOP_MIN_POSITION -> TRUNK_OPEN
+
         TRUNK_STATE_MOVE_UP,
         TRUNK_STATE_MOVE_UP_BREAK,
-        TRUNK_STATE_STOP_DURING_OPEN -> true
+        TRUNK_STATE_MOVE_DOWN,
+        TRUNK_STATE_MOVE_DOWN_BREAK -> TRUNK_PAUSE
 
-        else -> false
+        TRUNK_STATE_HALF_CLOSE -> if (pausedWhileClosing) TRUNK_OPEN else TRUNK_CLOSE
+        else -> TRUNK_CLOSE
     }
 
     // ───── Память сидений ─────
@@ -120,8 +134,7 @@ object CarProperties {
     // ───── Подогрев / вентиляция сидений ─────
     /**
      * База подогрева/вентиляции. Значение уровня кодируется как `base | level`
-     * для уровней 1..3, выключено = 0. Чтение возвращает закодированное значение,
-     * уровень = `value and 0xF` (0 = выкл, 1..3, 0xf = auto).
+     * для уровней 1..3, выключено = 0, AUTO = `base | 0xF`.
      */
     const val SEAT_HEATING = 0x10050200
     const val SEAT_VENTILATION = 0x10050100
@@ -144,15 +157,29 @@ object CarProperties {
      * Достоверно ли известно, что функция сейчас НЕ работает физически.
      *
      * Признак «работает» — строгий `FunctionStatus == active`: по нему же штатное меню
-     * включает свои кнопки, поэтому на заведённой машине статус заведомо `active`, а на
-     * заглушённой — нет. Гейт только на понижение: `null` (статус не прочитался) НЕ
+     * включает свои кнопки. Гейт только на понижение: `null` (статус не прочитался) НЕ
      * блокирует, иначе виджет гаснет там, где на деле всё исправно.
-     *
-     * Пробовали вместо этого гейт по зажиганию (0x200100) и режиму машины (0x201400),
-     * как в штатном HVAC-приложении, — на этой машине читаются недостоверно, отказались.
      */
     fun isKnownInactive(status: String?): Boolean =
         status != null && !status.equals("active", ignoreCase = true)
+
+    /** Зажигание и режим машины — сенсоры-события (ISensor.getSensorEvent), не function-value. */
+    const val SENSOR_IGNITION = 0x200100
+    const val SENSOR_CAR_MODE = 0x201400
+    private const val IGNITION_ON = 0x200105
+    private const val IGNITION_DRIVING = 0x200107 // ON, START, DRIVING идут подряд
+    private const val CAR_MODE_NORMAL = 0x201401
+    private const val CAR_MODE_DYNO = 0x201405
+
+    /** `hvacEnable` штатного климата: зажигание ON/START/DRIVING и режим NORMAL/DYNO. */
+    fun isHvacEnabled(ignition: Int, carMode: Int): Boolean =
+        ignition in IGNITION_ON..IGNITION_DRIVING &&
+            (carMode == CAR_MODE_NORMAL || carMode == CAR_MODE_DYNO)
+
+    /** Кнопка климата включена, как в штатном климате: статус active и hvacEnable. */
+    fun isClimateEnabled(car: IGlyCar, status: String?): Boolean =
+        !isKnownInactive(status) &&
+            isHvacEnabled(car.getSensorEvent(SENSOR_IGNITION), car.getSensorEvent(SENSOR_CAR_MODE))
 
     // ───── Топливо ─────
     /** Уровень топлива в баке в процентах (сенсор, float 0..100). */
@@ -184,17 +211,22 @@ object CarProperties {
 
     const val SEAT_LEVEL_MAX = 3
 
-    /**
-     * Служебное значение AUTO имеет вид `база|0xF`, например 0x1005020F.
-     * Оно не является обычным уровнем 1..3 и при декодировании отображается как OFF.
-     */
-    fun isAutoLevel(value: Int): Boolean = value != 0 && (value and 0xF) == 0xF
+    /** Служебное значение AUTO `база|0xF`, например 0x1005020F. Отображается как OFF. */
+    fun isAutoLevel(propertyBase: Int, value: Int): Boolean = value == propertyBase or 0xF
 
-    /** Декодирует прочитанное значение свойства в уровень 0..3 (auto/прочее → 0). */
-    fun decodeSeatLevel(value: Int): Int {
-        if (value == 0) return 0
-        val level = value and 0xF
-        return if (level in 1..SEAT_LEVEL_MAX) level else 0
+    /** Уровень 0..3 по точному совпадению с `база|1..3`, как в штатном климате; прочее → 0. */
+    fun decodeSeatLevel(propertyBase: Int, value: Int): Int =
+        (1..SEAT_LEVEL_MAX).firstOrNull { value == propertyBase or it } ?: 0
+
+    /**
+     * Уровень после нажатия, как в штатном климате (nextSeatHeatLevel и т.п.): из OFF и AUTO —
+     * начало цикла (у руля AUTO → OFF, [autoToOff]), из уровня — следующий, из неизвестного
+     * значения (0xFF и пр.) — OFF.
+     */
+    fun nextLevel(propertyBase: Int, raw: Int, enabled: Set<Int>, autoToOff: Boolean): Int = when {
+        raw == 0 -> nextSeatLevel(0, enabled)
+        isAutoLevel(propertyBase, raw) -> if (autoToOff) 0 else nextSeatLevel(0, enabled)
+        else -> decodeSeatLevel(propertyBase, raw).let { if (it == 0) 0 else nextSeatLevel(it, enabled) }
     }
 
     /** Кодирует уровень 0..3 в значение свойства для записи (база — id свойства). */

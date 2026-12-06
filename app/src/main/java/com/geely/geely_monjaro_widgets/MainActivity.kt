@@ -148,17 +148,19 @@ class MainActivity : ComponentActivity() {
         wiperServiceOn.value =
             c.getIntProperty(CarProperties.WIPER_SERVICE_POSITION, CarProperties.AREA_FRONT_WIPER) == 1
         val state = c.getIntProperty(CarProperties.TRUNK_STATE, CarProperties.AREA_TRUNK)
-        trunkOpen.value = CarProperties.isTrunkOpenish(state)
+        trunkOpen.value = CarProperties.isTrunkOpen(state)
         heatDriverLevel.value =
-            CarProperties.decodeSeatLevel(c.getIntProperty(CarProperties.SEAT_HEATING, CarProperties.AREA_SEAT_DRIVER))
+            CarProperties.decodeSeatLevel(CarProperties.SEAT_HEATING, c.getIntProperty(CarProperties.SEAT_HEATING, CarProperties.AREA_SEAT_DRIVER))
         heatPassengerLevel.value =
-            CarProperties.decodeSeatLevel(c.getIntProperty(CarProperties.SEAT_HEATING, CarProperties.AREA_SEAT_PASSENGER))
+            CarProperties.decodeSeatLevel(CarProperties.SEAT_HEATING, c.getIntProperty(CarProperties.SEAT_HEATING, CarProperties.AREA_SEAT_PASSENGER))
         ventDriverLevel.value =
-            CarProperties.decodeSeatLevel(c.getIntProperty(CarProperties.SEAT_VENTILATION, CarProperties.AREA_SEAT_DRIVER))
+            CarProperties.decodeSeatLevel(CarProperties.SEAT_VENTILATION, c.getIntProperty(CarProperties.SEAT_VENTILATION, CarProperties.AREA_SEAT_DRIVER))
         ventPassengerLevel.value =
-            CarProperties.decodeSeatLevel(c.getIntProperty(CarProperties.SEAT_VENTILATION, CarProperties.AREA_SEAT_PASSENGER))
+            CarProperties.decodeSeatLevel(CarProperties.SEAT_VENTILATION, c.getIntProperty(CarProperties.SEAT_VENTILATION, CarProperties.AREA_SEAT_PASSENGER))
         steeringHeatLevel.value =
-            CarProperties.decodeSeatLevel(c.getIntProperty(CarProperties.STEERING_WHEEL_HEATING))
+            CarProperties.decodeSeatLevel(
+                CarProperties.STEERING_WHEEL_HEATING, c.getIntProperty(CarProperties.STEERING_WHEEL_HEATING)
+            )
         recircOn.value =
             c.getIntProperty(CarProperties.AIR_CIRCULATION) == CarProperties.CIRCULATION_INNER
         rearDefrostOn.value = c.getIntProperty(CarProperties.DEFROST_REAR) == 1 &&
@@ -194,15 +196,8 @@ class MainActivity : ComponentActivity() {
     private fun cycleSteeringHeat() {
         val c = car ?: return
         val raw = c.getIntProperty(CarProperties.STEERING_WHEEL_HEATING)
-        val current = CarProperties.decodeSeatLevel(raw)
         val enabled = ModeConfig.enabledLevels(this, CarProperties.STEERING_WHEEL_HEATING, null)
-        // AUTO не выбирается отдельной кнопкой руля. Если API всё же вернул это
-        // служебное значение, следующее нажатие явно сбрасывает его в OFF.
-        val next = if (CarProperties.isAutoLevel(raw)) {
-            0
-        } else {
-            CarProperties.nextSeatLevel(current, enabled)
-        }
+        val next = CarProperties.nextLevel(CarProperties.STEERING_WHEEL_HEATING, raw, enabled, autoToOff = true)
         val encoded = CarProperties.encodeSeatLevel(CarProperties.STEERING_WHEEL_HEATING, next)
         if (c.setIntProperty(CarProperties.STEERING_WHEEL_HEATING, encoded)) {
             steeringHeatLevel.value = next
@@ -215,9 +210,8 @@ class MainActivity : ComponentActivity() {
         level: androidx.compose.runtime.MutableState<Int>
     ) {
         val c = car ?: return
-        val current = CarProperties.decodeSeatLevel(c.getIntProperty(propertyId, areaId))
         val enabled = ModeConfig.enabledLevels(this, propertyId, areaId)
-        val next = CarProperties.nextSeatLevel(current, enabled)
+        val next = CarProperties.nextLevel(propertyId, c.getIntProperty(propertyId, areaId), enabled, autoToOff = false)
 
         if (c.setIntProperty(propertyId, areaId, CarProperties.encodeSeatLevel(propertyId, next))) {
             level.value = next

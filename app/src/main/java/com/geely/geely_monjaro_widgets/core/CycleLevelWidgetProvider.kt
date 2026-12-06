@@ -46,19 +46,16 @@ abstract class CycleLevelWidgetProvider : AppWidgetProvider() {
     /** Круг-индикатор активного состояния (по умолчанию оранжевый). */
     protected open val activeCircleRes: Int = R.drawable.climate_circle_on
 
-    /**
-     * AUTO не является отдельным режимом кнопки руля. Если API вернул такое служебное
-     * значение, следующее нажатие сбрасывает его в OFF; для сидений начинается обычный цикл.
-     */
+    /** Куда ведёт нажатие из AUTO: у руля в OFF, у сидений — в начало цикла (как в штатном). */
     protected open val autoExitsToOff: Boolean = false
 
     /**
      * Работает ли функция физически прямо сейчас. На заглушённой машине свойство
      * принимает запись и меняет значение, но ничего не греется — поэтому «включено»
-     * рисуем только когда функция реально активна.
+     * рисуем только когда кнопка включена и в штатном климате.
      */
     protected open fun isAvailable(car: IGlyCar): Boolean =
-        !CarProperties.isKnownInactive(readSupportStatus(car))
+        CarProperties.isClimateEnabled(car, readSupportStatus(car))
 
     private fun readSupportStatus(car: IGlyCar): String? {
         val area = areaId
@@ -86,14 +83,8 @@ abstract class CycleLevelWidgetProvider : AppWidgetProvider() {
             context = context,
             pendingResult = goAsync(),
             action = { car ->
-                val raw = readEncoded(car)
-                val current = CarProperties.decodeSeatLevel(raw)
                 val enabled = ModeConfig.enabledLevels(context, propertyId, areaId)
-                val next = if (autoExitsToOff && CarProperties.isAutoLevel(raw)) {
-                    0
-                } else {
-                    CarProperties.nextSeatLevel(current, enabled)
-                }
+                val next = CarProperties.nextLevel(propertyId, readEncoded(car), enabled, autoExitsToOff)
                 // Доступность проверяем после записи, как и в toggle-виджетах.
                 if (writeEncoded(car, CarProperties.encodeSeatLevel(propertyId, next))) {
                     if (isAvailable(car)) next else 0
@@ -107,7 +98,7 @@ abstract class CycleLevelWidgetProvider : AppWidgetProvider() {
 
     private fun refreshLevel(context: Context) {
         CarCommand.read(context) { car ->
-            val level = if (isAvailable(car)) CarProperties.decodeSeatLevel(readEncoded(car)) else 0
+            val level = if (isAvailable(car)) CarProperties.decodeSeatLevel(propertyId, readEncoded(car)) else 0
             updateIcon(context, level)
         }
     }

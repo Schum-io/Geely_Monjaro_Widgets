@@ -105,9 +105,12 @@ class CarStateService : Service() {
         }
     }
 
-    /** Любой из топливных сенсоров изменился → обновляем виджет топлива. */
-    private val sensorWatcher = GlyCarSensorWatcher { _, _ ->
-        updateProvider(FuelWidgetProvider::class.java)
+    /** Топливо → виджет топлива; зажигание и режим машины → кнопки климата (hvacEnable). */
+    private val sensorWatcher = GlyCarSensorWatcher { sensorType, _ ->
+        when (sensorType) {
+            CarProperties.SENSOR_IGNITION, CarProperties.SENSOR_CAR_MODE -> CLIMATE_PROVIDERS.forEach(::updateProvider)
+            else -> updateProvider(FuelWidgetProvider::class.java)
+        }
     }
 
     private fun providersFor(propertyId: Int): List<Class<*>> = when (propertyId) {
@@ -172,6 +175,16 @@ class CarStateService : Service() {
 
     companion object {
         private const val TAG = "CarStateService"
+
+        private val CLIMATE_PROVIDERS = listOf(
+            DriverSeatHeatWidgetProvider::class.java,
+            PassengerSeatHeatWidgetProvider::class.java,
+            DriverSeatVentWidgetProvider::class.java,
+            PassengerSeatVentWidgetProvider::class.java,
+            SteeringWheelHeatWidgetProvider::class.java,
+            RecirculationWidgetProvider::class.java,
+            RearDefrostWidgetProvider::class.java,
+        )
         private const val CHANNEL_ID = "car_state_sync"
         private const val NOTIFICATION_ID = 1
 

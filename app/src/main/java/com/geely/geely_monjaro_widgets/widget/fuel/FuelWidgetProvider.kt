@@ -47,9 +47,11 @@ class FuelWidgetProvider : AppWidgetProvider() {
         val pct = car.getSensorValue(CarProperties.SENSOR_FUEL_PERCENTAGE)
         val litersSensor = car.getSensorValue(CarProperties.SENSOR_FUEL_LEVEL)
         val liters = CarProperties.fuelLiters(litersSensor, pct, car.getFuelTankCapacityLiters())
-        // «40% / 20 л»; без литров, если их нет; прочерк, если нет и процентов.
-        val percentText = if (pct > 0f) "${pct.roundToInt()}%" else "—"
-        val text = if (pct > 0f && liters > 0f) "$percentText / ${liters.roundToInt()} л" else percentText
+        // «40% / 20 л»; без литров, если их нет; прочерк, если процентов нет или они вне 0..100
+        // (штатная проверка автомобиля тоже показывает такое значение как «--»).
+        val valid = pct > 0f && pct <= 100f
+        val percentText = if (valid) "${pct.roundToInt()}%" else "—"
+        val text = if (valid && liters > 0f) "$percentText / ${liters.roundToInt()} л" else percentText
         val manager = AppWidgetManager.getInstance(context)
         for (id in manager.getAppWidgetIds(ComponentName(context, javaClass))) {
             val views = buildViews(context, id)

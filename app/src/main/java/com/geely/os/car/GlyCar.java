@@ -16,6 +16,9 @@ public final class GlyCar {
 
     private static final String TAG = "GlyCar";
 
+    /** GlyCarAreaId.ZONE_ALL: штатный GlyCarImpl передаёт её для свойств без зоны. */
+    private static final int ZONE_ALL = 0x80000000;
+
     private static volatile IGlyCar sInstance;
 
     private GlyCar() {}
@@ -44,7 +47,10 @@ public final class GlyCar {
 
         private final ICar mCar;
         private final ICarFunction mCarFunction;
-        /** До подключения CarFunction не умеет читать и писать — отвечаем «нет связи». */
+        /**
+         * Только для индикации. Чтение и запись не гейтим: CarFunction сам проверяет связь
+         * и доступность функции и отвечает 0xFF / false, как видят и штатные приложения.
+         */
         private volatile boolean mConnected;
         private final Map<GlyCarValueWatcher, ICarFunction.IFunctionValueWatcher> mWatchers =
                 new ConcurrentHashMap<>();
@@ -78,22 +84,22 @@ public final class GlyCar {
 
         @Override
         public int getIntProperty(int propertyId, int areaId) {
-            return mConnected ? mCarFunction.getFunctionValue(propertyId, areaId) : 0;
+            return mCarFunction.getFunctionValue(propertyId, areaId);
         }
 
         @Override
         public boolean setIntProperty(int propertyId, int areaId, int value) {
-            return mConnected && mCarFunction.setFunctionValue(propertyId, areaId, value);
+            return mCarFunction.setFunctionValue(propertyId, areaId, value);
         }
 
         @Override
         public int getIntProperty(int propertyId) {
-            return mConnected ? mCarFunction.getFunctionValue(propertyId) : 0;
+            return mCarFunction.getFunctionValue(propertyId, ZONE_ALL);
         }
 
         @Override
         public boolean setIntProperty(int propertyId, int value) {
-            return mConnected && mCarFunction.setFunctionValue(propertyId, value);
+            return mCarFunction.setFunctionValue(propertyId, ZONE_ALL, value);
         }
 
         @Override
@@ -107,6 +113,17 @@ public final class GlyCar {
             } catch (Throwable t) {
                 Log.w(TAG, "getSensorValue(0x" + Integer.toHexString(sensorType) + ") failed", t);
                 return 0f;
+            }
+        }
+
+        @Override
+        public int getSensorEvent(int sensorType) {
+            try {
+                ISensor sensor = mCar.getSensorManager();
+                return sensor == null ? 0 : sensor.getSensorEvent(sensorType);
+            } catch (Throwable t) {
+                Log.w(TAG, "getSensorEvent(0x" + Integer.toHexString(sensorType) + ") failed", t);
+                return 0;
             }
         }
 
@@ -138,17 +155,12 @@ public final class GlyCar {
         /**
          * Возвращает имя FunctionStatus, а не сам enum: в stub-модуле это заглушка,
          * и порядок констант реального enum нам не гарантирован — сравнивать по
-         * ordinal() нельзя. areaId == null — вызвать перегрузку без зоны; если
-         * прошивка её не знает, NoSuchMethodError гасится здесь же и даёт null.
+         * ordinal() нельзя.
          */
-        private String readSupportStatus(int propertyId, Integer areaId) {
-            if (!mConnected) {
-                return null;
-            }
+        @Override
+        public String supportStatus(int propertyId, int areaId) {
             try {
-                Object status = areaId == null
-                        ? mCarFunction.isFunctionSupported(propertyId)
-                        : mCarFunction.isFunctionSupported(propertyId, areaId);
+                Object status = mCarFunction.isFunctionSupported(propertyId, areaId);
                 return status == null ? null : String.valueOf(status);
             } catch (Throwable t) {
                 Log.w(TAG, "isFunctionSupported(0x" + Integer.toHexString(propertyId) + ") failed", t);
@@ -158,12 +170,7 @@ public final class GlyCar {
 
         @Override
         public String supportStatus(int propertyId) {
-            return readSupportStatus(propertyId, null);
-        }
-
-        @Override
-        public String supportStatus(int propertyId, int areaId) {
-            return readSupportStatus(propertyId, areaId);
+            return supportStatus(propertyId, ZONE_ALL);
         }
 
         @Override
@@ -190,6 +197,8 @@ public final class GlyCar {
                 @Override
                 public void onSupportedFunctionStatusChanged(int propertyId, int areaId,
                         com.ecarx.xui.adaptapi.FunctionStatus status) {
+                    // Штатный климат так включает/гасит кнопки при пуске и глушении двигателя.
+                    watcher.onPropertyChanged(propertyId, areaId);
                 }
 
                 @Override
@@ -225,6 +234,7 @@ public final class GlyCar {
 
                 @Override
                 public void onSensorEventChanged(int sensorType, int event) {
+                    watcher.onSensorChanged(sensorType, event);
                 }
 
                 @Override
