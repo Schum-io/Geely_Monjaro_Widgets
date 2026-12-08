@@ -22,6 +22,7 @@ local.properties
 keystore.properties
 *.jks
 *.keystore
+.env
 
 # ───── IDE и ОС ─────
 *.iml
