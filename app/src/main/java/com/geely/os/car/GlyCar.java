@@ -9,86 +9,97 @@ import com.ecarx.xui.adaptapi.car.ICar;
 import com.ecarx.xui.adaptapi.car.base.ICarFunction;
 import com.ecarx.xui.adaptapi.car.sensor.ISensor;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 public final class GlyCar {
 
     private static final String TAG = "GlyCar";
-    private static final int ZONE_ALL = 0x80000000; // == Integer.MIN_VALUE == -0x80000000
+
+    /** GlyCarAreaId.ZONE_ALL: штатный GlyCarImpl передаёт её для свойств без зоны. */
+    private static final int ZONE_ALL = 0x80000000;
+
+    private static volatile IGlyCar sInstance;
 
     private GlyCar() {}
 
-    public static IGlyCar create(Context context) {
-        return create(context, null);
-    }
-
-    public static IGlyCar create(Context context, ConnectionListener listener) {
-        ICar car = Car.create(context);
-        return new Bridge(car, listener);
+    /**
+     * Одно подключение на процесс, как в штатном климате (GlyCar.create без слушателя):
+     * ICarFunction берётся сразу, после падения сервиса ECarX переподключается сам.
+     * Новые Car.create делать нельзя: IConnectable.disconnect() в прошивке пустой, и каждое
+     * такое подключение навсегда оставляет свой поток и подписку на сигналы машины.
+     */
+    public static IGlyCar get(Context context) {
+        IGlyCar car = sInstance;
+        if (car == null) {
+            synchronized (GlyCar.class) {
+                car = sInstance;
+                if (car == null) {
+                    car = new Bridge(Car.create(context.getApplicationContext()));
+                    sInstance = car;
+                }
+            }
+        }
+        return car;
     }
 
     private static final class Bridge implements IGlyCar {
 
         private final ICar mCar;
-        private volatile ICarFunction mCarFunction;
-        private volatile ICarFunction.IFunctionValueWatcher mWatcher;
-        private volatile ISensor.ISensorListener mSensorListener;
+        private final ICarFunction mCarFunction;
+        /**
+         * Только для индикации. Чтение и запись не гейтим: CarFunction сам проверяет связь
+         * и доступность функции и отвечает 0xFF / false, как видят и штатные приложения.
+         */
+        private volatile boolean mConnected;
+        private final Map<GlyCarValueWatcher, ICarFunction.IFunctionValueWatcher> mWatchers =
+                new ConcurrentHashMap<>();
+        private final Map<GlyCarSensorWatcher, ISensor.ISensorListener> mSensorListeners =
+                new ConcurrentHashMap<>();
 
-        Bridge(ICar car, ConnectionListener listener) {
+        Bridge(ICar car) {
             mCar = car;
+            mCarFunction = car.getICarFunction();
             if (car instanceof IConnectable) {
-                IConnectable connectable = (IConnectable) car;
-                connectable.registerConnectWatcher(new IConnectable.IConnectWatcher() {
+                ((IConnectable) car).registerConnectWatcher(new IConnectable.IConnectWatcher() {
                     @Override
                     public void onConnected() {
-                        mCarFunction = mCar.getICarFunction();
-                        if (listener != null) listener.onConnected();
+                        mConnected = true;
                     }
 
                     @Override
                     public void onDisConnected() {
-                        mCarFunction = null;
-                        if (listener != null) listener.onDisConnected();
+                        mConnected = false;
                     }
                 });
             } else {
-                mCarFunction = car.getICarFunction();
-                if (listener != null) listener.onConnected();
+                mConnected = true;
             }
+        }
+
+        @Override
+        public boolean isConnected() {
+            return mConnected;
         }
 
         @Override
         public int getIntProperty(int propertyId, int areaId) {
-            ICarFunction cf = mCarFunction;
-            if (cf == null) {
-                return 0;
-            }
-            return cf.getFunctionValue(propertyId, areaId);
+            return mCarFunction.getFunctionValue(propertyId, areaId);
         }
 
         @Override
         public boolean setIntProperty(int propertyId, int areaId, int value) {
-            ICarFunction cf = mCarFunction;
-            if (cf == null) {
-                return false;
-            }
-            return cf.setFunctionValue(propertyId, areaId, value);
+            return mCarFunction.setFunctionValue(propertyId, areaId, value);
         }
 
         @Override
         public int getIntProperty(int propertyId) {
-            ICarFunction cf = mCarFunction;
-            if (cf == null) {
-                return 0;
-            }
-            return cf.getFunctionValue(propertyId);
+            return mCarFunction.getFunctionValue(propertyId, ZONE_ALL);
         }
 
         @Override
         public boolean setIntProperty(int propertyId, int value) {
-            ICarFunction cf = mCarFunction;
-            if (cf == null) {
-                return false;
-            }
-            return cf.setFunctionValue(propertyId, value);
+            return mCarFunction.setFunctionValue(propertyId, ZONE_ALL, value);
         }
 
         @Override
@@ -102,6 +113,17 @@ public final class GlyCar {
             } catch (Throwable t) {
                 Log.w(TAG, "getSensorValue(0x" + Integer.toHexString(sensorType) + ") failed", t);
                 return 0f;
+            }
+        }
+
+        @Override
+        public int getSensorEvent(int sensorType) {
+            try {
+                ISensor sensor = mCar.getSensorManager();
+                return sensor == null ? 0 : sensor.getSensorEvent(sensorType);
+            } catch (Throwable t) {
+                Log.w(TAG, "getSensorEvent(0x" + Integer.toHexString(sensorType) + ") failed", t);
+                return 0;
             }
         }
 
@@ -133,18 +155,12 @@ public final class GlyCar {
         /**
          * Возвращает имя FunctionStatus, а не сам enum: в stub-модуле это заглушка,
          * и порядок констант реального enum нам не гарантирован — сравнивать по
-         * ordinal() нельзя. areaId == null — вызвать перегрузку без зоны; если
-         * прошивка её не знает, NoSuchMethodError гасится здесь же и даёт null.
+         * ordinal() нельзя.
          */
-        private String readSupportStatus(int propertyId, Integer areaId) {
-            ICarFunction cf = mCarFunction;
-            if (cf == null) {
-                return null;
-            }
+        @Override
+        public String supportStatus(int propertyId, int areaId) {
             try {
-                Object status = areaId == null
-                        ? cf.isFunctionSupported(propertyId)
-                        : cf.isFunctionSupported(propertyId, areaId);
+                Object status = mCarFunction.isFunctionSupported(propertyId, areaId);
                 return status == null ? null : String.valueOf(status);
             } catch (Throwable t) {
                 Log.w(TAG, "isFunctionSupported(0x" + Integer.toHexString(propertyId) + ") failed", t);
@@ -154,18 +170,12 @@ public final class GlyCar {
 
         @Override
         public String supportStatus(int propertyId) {
-            return readSupportStatus(propertyId, null);
-        }
-
-        @Override
-        public String supportStatus(int propertyId, int areaId) {
-            return readSupportStatus(propertyId, areaId);
+            return supportStatus(propertyId, ZONE_ALL);
         }
 
         @Override
         public boolean registerValueWatcher(int[] propertyIds, final GlyCarValueWatcher watcher) {
-            ICarFunction cf = mCarFunction;
-            if (cf == null || watcher == null) {
+            if (watcher == null) {
                 return false;
             }
             ICarFunction.IFunctionValueWatcher w = new ICarFunction.IFunctionValueWatcher() {
@@ -187,24 +197,24 @@ public final class GlyCar {
                 @Override
                 public void onSupportedFunctionStatusChanged(int propertyId, int areaId,
                         com.ecarx.xui.adaptapi.FunctionStatus status) {
+                    // Штатный климат так включает/гасит кнопки при пуске и глушении двигателя.
+                    watcher.onPropertyChanged(propertyId, areaId);
                 }
 
                 @Override
                 public void onSupportedFunctionValueChanged(int propertyId, int[] supportedValues) {
                 }
             };
-            mWatcher = w;
-            return cf.registerFunctionValueWatcher(propertyIds, w);
+            mWatchers.put(watcher, w);
+            return mCarFunction.registerFunctionValueWatcher(propertyIds, w);
         }
 
         @Override
-        public void unregisterValueWatcher() {
-            ICarFunction cf = mCarFunction;
-            ICarFunction.IFunctionValueWatcher w = mWatcher;
-            if (cf != null && w != null) {
-                cf.unregisterFunctionValueWatcher(w);
+        public void unregisterValueWatcher(GlyCarValueWatcher watcher) {
+            ICarFunction.IFunctionValueWatcher w = mWatchers.remove(watcher);
+            if (w != null) {
+                mCarFunction.unregisterFunctionValueWatcher(w);
             }
-            mWatcher = null;
         }
 
         @Override
@@ -224,6 +234,7 @@ public final class GlyCar {
 
                 @Override
                 public void onSensorEventChanged(int sensorType, int event) {
+                    watcher.onSensorChanged(sensorType, event);
                 }
 
                 @Override
@@ -240,13 +251,13 @@ public final class GlyCar {
                 Log.w(TAG, "registerSensorWatcher failed", t);
                 return false;
             }
-            mSensorListener = listener;
+            mSensorListeners.put(watcher, listener);
             return ok;
         }
 
         @Override
-        public void unregisterSensorWatcher() {
-            ISensor.ISensorListener listener = mSensorListener;
+        public void unregisterSensorWatcher(GlyCarSensorWatcher watcher) {
+            ISensor.ISensorListener listener = mSensorListeners.remove(watcher);
             if (listener == null) {
                 return;
             }
@@ -257,14 +268,6 @@ public final class GlyCar {
                 }
             } catch (Throwable t) {
                 Log.w(TAG, "unregisterSensorWatcher failed", t);
-            }
-            mSensorListener = null;
-        }
-
-        @Override
-        public void disconnect() {
-            if (mCar instanceof IConnectable) {
-                ((IConnectable) mCar).disconnect();
             }
         }
     }

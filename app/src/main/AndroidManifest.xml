@@ -162,9 +162,23 @@
         </receiver>
 
         <receiver
+            android:name=".widget.drive.HillDescentWidgetProvider"
+            android:exported="false"
+            android:label="@string/hill_descent_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/hill_descent_widget_info" />
+        </receiver>
+
+        <!-- Лаунчер берёт подпись группы в списке виджетов из подписи последнего
+             провайдера пакета, поэтому последний — с именем приложения. -->
+        <receiver
             android:name=".widget.fuel.FuelWidgetProvider"
             android:exported="false"
-            android:label="@string/fuel_label">
+            android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

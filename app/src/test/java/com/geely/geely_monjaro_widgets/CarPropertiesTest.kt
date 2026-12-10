@@ -9,38 +9,48 @@ import org.junit.Test
 class CarPropertiesTest {
 
     @Test
-    fun trunk_openish_states_are_openish() {
-        val openStates = listOf(
-            CarProperties.TRUNK_STATE_FULL_OPEN,
-            CarProperties.TRUNK_STATE_MOVE_UP,
-            CarProperties.TRUNK_STATE_MOVE_UP_BREAK,
-            CarProperties.TRUNK_STATE_STOP_DURING_OPEN,
-        )
-        for (state in openStates) {
-            assertTrue("state $state should be openish", CarProperties.isTrunkOpenish(state))
-        }
+    fun trunk_closed_look_only_for_full_close_and_unknown() {
+        assertTrue(CarProperties.isTrunkOpen(CarProperties.TRUNK_STATE_FULL_OPEN))
+        assertTrue(CarProperties.isTrunkOpen(CarProperties.TRUNK_STATE_MOVE_UP))
+        assertTrue(CarProperties.isTrunkOpen(CarProperties.TRUNK_STATE_MOVE_DOWN))
+        assertTrue(CarProperties.isTrunkOpen(CarProperties.TRUNK_STATE_HALF_CLOSE))
+        assertFalse(CarProperties.isTrunkOpen(CarProperties.TRUNK_STATE_FULL_CLOSE))
+        assertFalse(CarProperties.isTrunkOpen(CarProperties.TRUNK_STATE_UNKNOWN))
+        assertFalse(CarProperties.isTrunkOpen(0xFF))
     }
 
     @Test
-    fun trunk_closed_states_are_not_openish() {
-        val closedStates = listOf(
-            CarProperties.TRUNK_STATE_FULL_CLOSE,
-            CarProperties.TRUNK_STATE_MOVE_DOWN,
-            CarProperties.TRUNK_STATE_MOVE_DOWN_BREAK,
-            CarProperties.TRUNK_STATE_STOP_DURING_CLOSE,
-            CarProperties.TRUNK_STATE_HALF_CLOSE,
-            CarProperties.TRUNK_STATE_STOP_MIN_POSITION,
+    fun trunk_command_follows_stock_control_board_table() {
+        val open = CarProperties.TRUNK_OPEN
+        val close = CarProperties.TRUNK_CLOSE
+        val pause = CarProperties.TRUNK_PAUSE
+        val expected = mapOf(
+            CarProperties.TRUNK_STATE_FULL_CLOSE to open,
+            CarProperties.TRUNK_STATE_STOP_DURING_CLOSE to open,
+            CarProperties.TRUNK_STATE_STOP_MIN_POSITION to open,
+            CarProperties.TRUNK_STATE_MOVE_UP to pause,
+            CarProperties.TRUNK_STATE_MOVE_UP_BREAK to pause,
+            CarProperties.TRUNK_STATE_MOVE_DOWN to pause,
+            CarProperties.TRUNK_STATE_MOVE_DOWN_BREAK to pause,
+            CarProperties.TRUNK_STATE_FULL_OPEN to close,
+            CarProperties.TRUNK_STATE_STOP_DURING_OPEN to close,
+            CarProperties.TRUNK_STATE_UNKNOWN to close,
+            0xFF to close,
         )
-        for (state in closedStates) {
-            assertFalse("state $state should not be openish", CarProperties.isTrunkOpenish(state))
+        for ((state, command) in expected) {
+            assertEquals("state ${Integer.toHexString(state)}", command, CarProperties.trunkCommand(state, false))
         }
+        assertEquals(close, CarProperties.trunkCommand(CarProperties.TRUNK_STATE_HALF_CLOSE, false))
+        assertEquals(open, CarProperties.trunkCommand(CarProperties.TRUNK_STATE_HALF_CLOSE, true))
     }
 
     @Test
-    fun trunk_unknown_state_is_treated_as_closed() {
-        // UNKNOWN и сентинел недоступности → «закрыт», нажатие пошлёт «открыть».
-        assertFalse(CarProperties.isTrunkOpenish(CarProperties.TRUNK_STATE_UNKNOWN))
-        assertFalse(CarProperties.isTrunkOpenish(0xFF))
+    fun hvac_enabled_needs_ignition_on_and_normal_mode() {
+        assertTrue(CarProperties.isHvacEnabled(0x200105, 0x201401))
+        assertTrue(CarProperties.isHvacEnabled(0x200107, 0x201405))
+        assertFalse(CarProperties.isHvacEnabled(0x200104, 0x201401))
+        assertFalse(CarProperties.isHvacEnabled(0x200105, 0x201402))
+        assertFalse(CarProperties.isHvacEnabled(0, 0))
     }
 
     @Test
@@ -121,12 +131,30 @@ class CarPropertiesTest {
     }
 
     @Test
-    fun seat_level_decode_maps_encoded_back_to_level() {
-        assertEquals(0, CarProperties.decodeSeatLevel(0x0))
-        assertEquals(1, CarProperties.decodeSeatLevel(0x10050201))
-        assertEquals(3, CarProperties.decodeSeatLevel(0x10050203))
-        assertEquals(2, CarProperties.decodeSeatLevel(0x10050102))
-        // auto (0x..0f) и прочее → 0
-        assertEquals(0, CarProperties.decodeSeatLevel(0x1005020f))
+    fun seat_level_decode_is_exact_match() {
+        val heat = CarProperties.SEAT_HEATING
+        assertEquals(0, CarProperties.decodeSeatLevel(heat, 0x0))
+        assertEquals(1, CarProperties.decodeSeatLevel(heat, 0x10050201))
+        assertEquals(3, CarProperties.decodeSeatLevel(heat, 0x10050203))
+        assertEquals(2, CarProperties.decodeSeatLevel(CarProperties.SEAT_VENTILATION, 0x10050102))
+        // auto, 0xFF и значения чужого свойства → 0
+        assertEquals(0, CarProperties.decodeSeatLevel(heat, 0x1005020f))
+        assertEquals(0, CarProperties.decodeSeatLevel(heat, 0xFF))
+        assertEquals(0, CarProperties.decodeSeatLevel(heat, 0x10050102))
+    }
+
+    @Test
+    fun next_level_matches_stock_climate() {
+        val heat = CarProperties.SEAT_HEATING
+        val all = setOf(1, 2, 3)
+        assertEquals(3, CarProperties.nextLevel(heat, 0, all, autoToOff = false))
+        assertEquals(2, CarProperties.nextLevel(heat, 0x10050203, all, autoToOff = false))
+        assertEquals(0, CarProperties.nextLevel(heat, 0x10050201, all, autoToOff = false))
+        // AUTO: сиденье → начало цикла, руль → OFF
+        assertEquals(3, CarProperties.nextLevel(heat, 0x1005020f, all, autoToOff = false))
+        val wheel = CarProperties.STEERING_WHEEL_HEATING
+        assertEquals(0, CarProperties.nextLevel(wheel, 0x1009010f, all, autoToOff = true))
+        // неизвестное значение → OFF
+        assertEquals(0, CarProperties.nextLevel(heat, 0xFF, all, autoToOff = false))
     }
 }

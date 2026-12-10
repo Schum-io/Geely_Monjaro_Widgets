@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RRO для oneOS_Launcher3: подменяет res/xml/widget_whitelist.xml целиком. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.geely.monjaro.psdwidget.overlay">
+
+    <overlay
+        android:targetPackage="com.android.launcher3"
+        android:isStatic="true"
+        android:resourcesMap="@xml/overlays"
+        android:priority="100" />
+
+    <application android:hasCode="false" />
+</manifest>

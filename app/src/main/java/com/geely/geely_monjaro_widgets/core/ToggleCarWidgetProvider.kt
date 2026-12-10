@@ -41,6 +41,12 @@ abstract class ToggleCarWidgetProvider : AppWidgetProvider() {
      */
     protected abstract fun toggle(car: IGlyCar, currentlyActive: Boolean): Boolean
 
+    /**
+     * Что рисовать сразу после принятой команды, до ответа watcher'а. По умолчанию —
+     * противоположное прежнему состоянию.
+     */
+    protected open fun activeAfterToggle(wasActive: Boolean): Boolean = !wasActive
+
     /** Ресурс иконки для активного / неактивного состояния. */
     protected abstract fun iconRes(active: Boolean): Int
 
@@ -75,7 +81,7 @@ abstract class ToggleCarWidgetProvider : AppWidgetProvider() {
                 val active = isActive(car)
                 // Доступность проверяем после записи: на заглушённой машине свойство
                 // запись принимает, но физически функция не отработает.
-                if (toggle(car, active)) isAvailable(car) && !active else null
+                if (toggle(car, active)) isAvailable(car) && activeAfterToggle(active) else null
             },
             onSuccess = { shown -> updateIcon(context, shown) },
         )

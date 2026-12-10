@@ -1,0 +1,6 @@
+id=monjaro_psd_widgets_overlay
+name=Monjaro PSD Widgets
+version=1.0
+versionCode=1
+author=https://github.com/Schum-io | telegram: @MrRobot55
+description=Adds Monjaro Widgets (passenger seat memory, heating, ventilation and fuel level) to the passenger screen (PSD) widget list of oneOS_Launcher3.

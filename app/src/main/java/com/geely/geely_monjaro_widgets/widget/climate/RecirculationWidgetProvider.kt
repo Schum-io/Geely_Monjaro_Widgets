@@ -19,7 +19,7 @@ class RecirculationWidgetProvider : ToggleCarWidgetProvider() {
         car.getIntProperty(CarProperties.AIR_CIRCULATION) == CarProperties.CIRCULATION_INNER
 
     override fun isAvailable(car: IGlyCar): Boolean =
-        !CarProperties.isKnownInactive(car.supportStatus(CarProperties.AIR_CIRCULATION))
+        CarProperties.isClimateEnabled(car, car.supportStatus(CarProperties.AIR_CIRCULATION))
 
     override fun toggle(car: IGlyCar, currentlyActive: Boolean): Boolean {
         val next =

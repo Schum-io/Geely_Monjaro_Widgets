@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import com.geely.geely_monjaro_widgets.service.CarStateService
+import com.geely.os.car.GlyCar
 import com.geely.os.car.IGlyCar
 
 /**
@@ -29,9 +30,10 @@ object CarCommand {
     private const val RETRY_DELAY_MS = 500L
 
     /**
-     * Повторяет [action] на живом соединении сервиса, пока оно не вернёт не-null;
-     * null = нет соединения либо машина команду не приняла. При успехе — [onSuccess],
-     * после [MAX_ATTEMPTS] неудач — [onGiveUp]. [pendingResult] завершается ровно один раз.
+     * Повторяет [action], пока оно не вернёт не-null; null = нет связи либо машина команду
+     * не приняла. Первая попытка — сразу, без очереди главного потока. При успехе —
+     * [onSuccess], после [MAX_ATTEMPTS] неудач — [onGiveUp]. [pendingResult] завершается
+     * ровно один раз.
      */
     fun <T : Any> run(
         context: Context,
@@ -41,14 +43,14 @@ object CarCommand {
         onGiveUp: () -> Unit = {},
     ) {
         CarStateService.ensureStarted(context)
+        val car = GlyCar.get(context)
         val handler = Handler(Looper.getMainLooper())
-        handler.post(object : Runnable {
+        object : Runnable {
             private var attempt = 0
 
             override fun run() {
                 attempt++
-                val car = CarStateService.liveCar
-                val result = if (car == null) null else try {
+                val result = try {
                     action(car)
                 } catch (t: Throwable) {
                     Log.w(TAG, "command failed on attempt $attempt", t)
@@ -56,39 +58,32 @@ object CarCommand {
                 }
                 when {
                     result != null -> {
+                        Log.i(TAG, "command accepted on attempt $attempt")
                         onSuccess(result)
                         pendingResult?.finish()
                     }
                     attempt >= MAX_ATTEMPTS -> {
+                        Log.w(TAG, "command gave up after $attempt attempts, connected=${car.isConnected}")
                         onGiveUp()
                         pendingResult?.finish()
                     }
                     else -> handler.postDelayed(this, RETRY_DELAY_MS)
                 }
             }
-        })
+        }.run()
     }
 
-    /**
-     * Чтение состояния. Предпочитаем живое соединение сервиса — иначе на каждое
-     * обновление от watcher'а создавалось бы и рвалось новое подключение. Разовый
-     * [withCar] остаётся запасным путём, пока сервис не поднялся.
-     */
+    /** Чтение состояния через общее подключение процесса. */
     fun read(
         context: Context,
         pendingResult: BroadcastReceiver.PendingResult? = null,
         block: (IGlyCar) -> Unit,
     ) {
-        val live = CarStateService.liveCar
-        if (live != null) {
-            try {
-                block(live)
-            } catch (t: Throwable) {
-                Log.w(TAG, "read on live connection failed", t)
-            }
-            pendingResult?.finish()
-            return
+        try {
+            block(GlyCar.get(context))
+        } catch (t: Throwable) {
+            Log.w(TAG, "read failed", t)
         }
-        withCar(context, onDone = { pendingResult?.finish() }) { car -> block(car) }
+        pendingResult?.finish()
     }
 }

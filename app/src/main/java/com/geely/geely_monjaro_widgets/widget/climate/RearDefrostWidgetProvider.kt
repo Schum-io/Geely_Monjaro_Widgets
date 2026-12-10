@@ -19,7 +19,7 @@ class RearDefrostWidgetProvider : ToggleCarWidgetProvider() {
         car.getIntProperty(CarProperties.DEFROST_REAR) == 1
 
     override fun isAvailable(car: IGlyCar): Boolean =
-        !CarProperties.isKnownInactive(car.supportStatus(CarProperties.DEFROST_REAR))
+        CarProperties.isClimateEnabled(car, car.supportStatus(CarProperties.DEFROST_REAR))
 
     override fun toggle(car: IGlyCar, currentlyActive: Boolean): Boolean =
         car.setIntProperty(CarProperties.DEFROST_REAR, if (currentlyActive) 0 else 1)
