@@ -34,7 +34,7 @@ object CarProperties {
 
     /** Сенсоры, за которыми следим: топливо и состояния, от которых зависит климат. */
     val WATCHED_SENSORS: IntArray
-        get() = intArrayOf(SENSOR_FUEL_PERCENTAGE, SENSOR_FUEL_LEVEL, SENSOR_IGNITION, SENSOR_CAR_MODE)
+        get() = intArrayOf(SENSOR_FUEL_PERCENTAGE, SENSOR_IGNITION, SENSOR_CAR_MODE)
 
     // ───── Дворники ─────
     /** GlyCarPropertyIds.SETTING_FUNC_WINDSCREEN_SERVICE_POSITION */
@@ -187,32 +187,21 @@ object CarProperties {
             isHvacEnabled(car.getSensorEvent(SENSOR_IGNITION), car.getSensorEvent(SENSOR_CAR_MODE))
 
     // ───── Топливо ─────
-    /** Уровень топлива в баке в процентах (сенсор, float 0..100). */
-    const val SENSOR_FUEL_PERCENTAGE = 0x404500
-    /** Уровень топлива в баке в литрах (сенсор, float). На части машин = 0. */
-    const val SENSOR_FUEL_LEVEL = 0x100600
-    /** Физический объём бака (л) — показывается при 100%. Запасная константа, если ICarInfo не отдаёт инфо. */
-    const val FUEL_TANK_CAPACITY_L = 62f
     /**
-     * Калибровка: гейдж 0→100% соответствует ~55 л реального движения топлива
+     * Остаток топлива в процентах (PA_FuelRemainPerc), как на приборной панели. Машина меряет
+     * не весь бак 62 л, а ~55 л: её 0% — «пусто», хотя в баке может оставаться резерв ~7 л.
+     * Сенсор литров 0x100600 на Monjaro отдаёт мусор, поэтому литры считаем из процентов.
      */
+    const val SENSOR_FUEL_PERCENTAGE = 0x404500
+    /** Сколько литров машина укладывает в свои 0→100% [SENSOR_FUEL_PERCENTAGE] (по доливам ~0.55 л/%). */
     const val FUEL_GAUGE_SPAN_L = 55f
 
     /**
-     * Литры топлива в баке. Если сенсор литров даёт вменяемое значение — берём его.
-     * Иначе линейная модель с резервом: `reserve + проценты/100 × span`, где
-     * span = [FUEL_GAUGE_SPAN_L] (калибр наклона), reserve = ёмкость − span. Так при 100%
-     * выходит физический объём бака, а приросты между процентами совпадают с реальными
-     * доливами (наклон ~0.55 л/%). Ёмкость [tankCapacityL] — из машины (ICarInfo);
-     * если 0/недоступна — запасная [FUEL_TANK_CAPACITY_L].
+     * Литры до «пусто» машины, в той же шкале, что и её проценты: проценты × 55 л.
+     * 0 — процентов нет или они вне 0..100 (0 от машины не отличить от «нет данных»).
      */
-    fun fuelLiters(litersSensor: Float, percent: Float, tankCapacityL: Float = FUEL_TANK_CAPACITY_L): Float {
-        if (litersSensor > 1f) return litersSensor
-        if (percent <= 0f) return 0f
-        val capacity = if (tankCapacityL > 0f) tankCapacityL else FUEL_TANK_CAPACITY_L
-        val reserve = (capacity - FUEL_GAUGE_SPAN_L).coerceAtLeast(0f)
-        return reserve + percent / 100f * FUEL_GAUGE_SPAN_L
-    }
+    fun fuelLiters(percent: Float): Float =
+        if (percent > 0f && percent <= 100f) percent / 100f * FUEL_GAUGE_SPAN_L else 0f
 
     const val SEAT_LEVEL_MAX = 3
 

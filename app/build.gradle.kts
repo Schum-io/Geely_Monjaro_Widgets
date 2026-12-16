@@ -23,8 +23,21 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        // CI (workflow Release) подписывает ключом из секретов; локально — Generate Signed APK, как раньше.
+        System.getenv("RELEASE_KEYSTORE")?.let { path ->
+            create("release") {
+                storeFile = file(path)
+                storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+                keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             optimization {
                 enable = false
             }
@@ -39,9 +52,27 @@ android {
     }
 }
 
+/** Собирает Magisk-модуль экрана пассажира в assets: приложение ставит его само через root. */
+abstract class PsdModuleTask : Exec() {
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+}
+
+val psdModule = tasks.register<PsdModuleTask>("psdModule") {
+    val dir = rootProject.file("psd-widget-overlay")
+    inputs.file(dir.resolve("build.sh"))
+    inputs.dir(dir.resolve("overlay"))
+    inputs.file(dir.resolve("magisk/module.prop"))
+    inputs.dir(dir.resolve("magisk/META-INF"))
+    environment("ANDROID_HOME", androidComponents.sdkComponents.sdkDirectory.get().asFile.path)
+    commandLine("bash", dir.resolve("build.sh").path)
+    argumentProviders.add { listOf(outputDir.get().file("psd_module.zip").asFile.path) }
+}
+
 // Имя выходного APK: monjaro-widgets-<version>.apk
 androidComponents {
     onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(psdModule, PsdModuleTask::outputDir)
         variant.outputs.forEach { output ->
             (output as? com.android.build.api.variant.impl.VariantOutputImpl)
                 ?.outputFileName?.set("monjaro-widgets-$appVersionName.apk")

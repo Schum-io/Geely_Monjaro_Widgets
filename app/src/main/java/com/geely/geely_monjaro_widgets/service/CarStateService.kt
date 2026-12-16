@@ -161,7 +161,7 @@ class CarStateService : Service() {
         val notification: Notification = Notification.Builder(this, CHANNEL_ID)
             .setContentTitle("Monjaro Widgets")
             .setContentText("Синхронизация состояния виджетов")
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setOngoing(true)
             .build()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -196,6 +196,7 @@ class CarStateService : Service() {
 
         /** Запускает сервис, если ещё не запущен (idempotent). */
         fun ensureStarted(context: Context) {
+            if (!GlyCar.isSupported()) return
             try {
                 val intent = Intent(context, CarStateService::class.java)
                 context.startForegroundService(intent)
