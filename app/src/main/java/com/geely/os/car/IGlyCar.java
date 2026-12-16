@@ -18,12 +18,6 @@ public interface IGlyCar {
     int getSensorEvent(int sensorType);
 
     /**
-     * Ёмкость топливного бака в литрах из данных машины (ICarInfo). 0, если машина
-     * не сообщает значение — тогда используется запасная константа.
-     */
-    float getFuelTankCapacityLiters();
-
-    /**
      * Имя FunctionStatus: "active" | "notactive" | "notavailable" | "error",
      * либо null, если определить не удалось. Возвращаем строку, а не boolean:
      * решение «доступна ли функция» принимает вызывающий виджет (см.

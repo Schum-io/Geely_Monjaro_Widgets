@@ -14,7 +14,7 @@ import com.geely.os.car.IGlyCar
 import kotlin.math.roundToInt
 
 /**
- * Read-only виджет: уровень топлива в баке в процентах (сенсор 0x404500).
+ * Read-only виджет: уровень топлива — проценты машины и литры в той же шкале.
  * Обновляется при onUpdate и по нажатию (обновить). Топливо — сенсор, а не
  * function-value, поэтому автоподписка сервиса на него не распространяется.
  */
@@ -45,13 +45,8 @@ class FuelWidgetProvider : AppWidgetProvider() {
 
     private fun updatePercent(context: Context, car: IGlyCar) {
         val pct = car.getSensorValue(CarProperties.SENSOR_FUEL_PERCENTAGE)
-        val litersSensor = car.getSensorValue(CarProperties.SENSOR_FUEL_LEVEL)
-        val liters = CarProperties.fuelLiters(litersSensor, pct, car.getFuelTankCapacityLiters())
-        // «40% / 20 л»; без литров, если их нет; прочерк, если процентов нет или они вне 0..100
-        // (штатная проверка автомобиля тоже показывает такое значение как «--»).
-        val valid = pct > 0f && pct <= 100f
-        val percentText = if (valid) "${pct.roundToInt()}%" else "—"
-        val text = if (valid && liters > 0f) "$percentText / ${liters.roundToInt()} л" else percentText
+        val liters = CarProperties.fuelLiters(pct)
+        val text = if (liters > 0f) "${pct.roundToInt()}% / ${liters.roundToInt()} л" else "—"
         val manager = AppWidgetManager.getInstance(context)
         for (id in manager.getAppWidgetIds(ComponentName(context, javaClass))) {
             val views = buildViews(context, id)

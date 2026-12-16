@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -24,15 +25,18 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.geely.geely_monjaro_widgets.core.AppUpdater
 import com.geely.geely_monjaro_widgets.core.CarProperties
 import com.geely.geely_monjaro_widgets.core.ModeConfig
 import com.geely.geely_monjaro_widgets.ui.theme.Geely_Monjaro_WidgetsTheme
@@ -40,6 +44,9 @@ import com.geely.os.car.GlyCar
 import com.geely.os.car.GlyCarSensorWatcher
 import com.geely.os.car.GlyCarValueWatcher
 import com.geely.os.car.IGlyCar
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Экран-хаб управления функциями машины. Дублирует возможности виджетов.
@@ -127,6 +134,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (!GlyCar.isSupported()) return
         val c = GlyCar.get(this)
         car = c
         c.registerValueWatcher(CarProperties.WATCHED_PROPERTIES, valueWatcher)
@@ -166,10 +174,8 @@ class MainActivity : ComponentActivity() {
         rearDefrostOn.value = c.getIntProperty(CarProperties.DEFROST_REAR) == 1 &&
             !CarProperties.isKnownInactive(c.supportStatus(CarProperties.DEFROST_REAR))
         val fuel = c.getSensorValue(CarProperties.SENSOR_FUEL_PERCENTAGE)
-        fuelPercent.value = if (fuel > 0f) Math.round(fuel) else -1
-        val liters = CarProperties.fuelLiters(
-            c.getSensorValue(CarProperties.SENSOR_FUEL_LEVEL), fuel, c.getFuelTankCapacityLiters()
-        )
+        val liters = CarProperties.fuelLiters(fuel)
+        fuelPercent.value = if (liters > 0f) Math.round(fuel) else -1
         fuelLiters.value = if (liters > 0f) Math.round(liters) else -1
     }
 
@@ -409,23 +415,99 @@ private fun ControlScreen(
             Text(text = text)
         }
 
+        PsdModuleCard()
         AboutCard()
+    }
+}
+
+@Composable
+private fun PsdModuleCard() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<String?>(null) }
+
+    FunctionCard(title = "Экран пассажира") {
+        Text(text = "Виджеты на экране пассажира ставятся Magisk-модулем. Обновления модуля потом приходят в Magisk.")
+        Button(
+            enabled = !busy,
+            onClick = {
+                busy = true
+                status = "Установка модуля…"
+                scope.launch {
+                    val error = withContext(Dispatchers.IO) { AppUpdater.installPsdModule(context) }
+                    busy = false
+                    status = error ?: "Модуль установлен. Перезагрузите ГУ — виджеты появятся на экране пассажира."
+                }
+            },
+        ) { Text("Установить модуль") }
+        status?.let { Text(text = it, style = MaterialTheme.typography.bodySmall) }
     }
 }
 
 @Composable
 private fun AboutCard() {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val currentVersion = remember {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+    }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var offer by remember { mutableStateOf<AppUpdater.Check.Available?>(null) }
+
     FunctionCard(title = stringRes(R.string.about_title)) {
+        Text(text = "Версия $currentVersion")
         Text(text = stringRes(R.string.about_author))
         Text(
-            text = "github.com/Schum-io",
+            text = "github.com/Schum-io/Geely_Monjaro_Widgets",
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.clickable {
                 context.startActivity(
-                    Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Schum-io"))
+                    Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Schum-io/Geely_Monjaro_Widgets"))
                 )
             },
+        )
+        Button(
+            enabled = !busy,
+            onClick = {
+                busy = true
+                status = "Проверка обновлений…"
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) { AppUpdater.check(currentVersion) }
+                    busy = false
+                    status = when (result) {
+                        is AppUpdater.Check.Available -> "Доступна версия ${result.version}"
+                        AppUpdater.Check.UpToDate -> "Установлена последняя версия"
+                        is AppUpdater.Check.Failed -> result.message
+                    }
+                    offer = result as? AppUpdater.Check.Available
+                }
+            },
+        ) { Text("Проверить обновления") }
+        status?.let { Text(text = it, style = MaterialTheme.typography.bodySmall) }
+    }
+
+    offer?.let { available ->
+        AlertDialog(
+            onDismissRequest = { offer = null },
+            title = { Text("Доступна версия ${available.version}") },
+            text = { Text("Сейчас установлена $currentVersion. Скачать и установить обновление?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    offer = null
+                    busy = true
+                    status = "Загрузка обновления…"
+                    scope.launch {
+                        val error = withContext(Dispatchers.IO) {
+                            AppUpdater.update(context, available.apkUrl)
+                        }
+                        busy = false
+                        status = error
+                    }
+                }) { Text("Обновить") }
+            },
+            dismissButton = { TextButton(onClick = { offer = null }) { Text("Позже") } },
         )
     }
 }

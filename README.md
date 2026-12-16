@@ -70,14 +70,22 @@
 сторонний виджет штатно нельзя.
 
 Модуль **`psd-widget-overlay`** — Runtime Resource Overlay, который подменяет этот
-whitelist у лаунчера: оригинал + наши виджеты — **память, подогрев и вентиляция
-сиденья пассажира, уровень топлива**. Нужен только Magisk.
+whitelist у лаунчера: оригинал + все наши виджеты, кроме водительских —
+**памяти, подогрева и вентиляции сиденья водителя и подогрева руля**. Нужен только Magisk.
 
 ### Установка модуля
-1. Собрать: `./psd-widget-overlay/build.sh` → `psd-widget-overlay/build/MonjaroPsdWidgetsOverlay.zip`.
+Проще всего — из приложения: карточка **«Экран пассажира» → «Установить модуль»**
+(модуль уже внутри APK, нужен root через Magisk), затем перезагрузить ГУ.
+
+Вручную:
+1. Собрать: `./psd-widget-overlay/build.sh` → `psd-widget-overlay/build/MonjaroPsdWidgetsOverlay-<версия>.zip`.
 2. Установить zip через **Magisk → Модули → Установить из хранилища**, перезагрузить ГУ.
 3. Проверить: `adb shell cmd overlay list com.android.launcher3` — overlay должен быть отмечен `[x]`.
 4. На экране пассажира открыть меню виджетов — появятся наши виджеты.
+
+Дальше модуль обновляется из Magisk: когда в релизе выходит новая версия модуля
+(`versionCode` в `magisk/module.prop` больше установленного), в разделе «Модули»
+появляется кнопка «Обновить». Версию модуля поднимайте, только когда он меняется.
 
 Overlay заменяет файл целиком. Если в новой прошивке лаунчер поменяет свой
 whitelist, сверьте `psd-widget-overlay/overlay/res/xml/widget_whitelist.xml` с оригиналом.
@@ -105,3 +113,14 @@ whitelist, сверьте `psd-widget-overlay/overlay/res/xml/widget_whitelist.x
 ```shell
 ./gradlew test
 ```
+
+## Релиз
+
+1. Допишите в `CHANGELOG.md` раздел `## <новая версия>`.
+2. В `main` запустите `./release.sh` (или `./release.sh minor` / `major`) — аналог `yarn release:fix`.
+
+Скрипт поднимет версию в `app/build.gradle.kts`, закоммитит `chore(release): X.Y.Z`
+вместе с CHANGELOG, поставит тег `vX.Y.Z` и запушит. По тегу GitHub Actions соберёт
+подписанный APK и Magisk-модуль и опубликует GitHub Release с текстом из CHANGELOG.
+Ключ подписи — в секретах репозитория `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`,
+`RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`.

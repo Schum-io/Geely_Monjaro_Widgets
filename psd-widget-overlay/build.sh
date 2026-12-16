@@ -1,6 +1,8 @@
 #!/bin/bash
-# Собирает RRO-overlay для oneOS_Launcher3 и Magisk-модуль build/MonjaroPsdWidgetsOverlay.zip.
+# Собирает RRO-overlay для oneOS_Launcher3 и Magisk-модуль build/MonjaroPsdWidgetsOverlay-<version>.zip
+# (версия — из magisk/module.prop). Необязательный аргумент — куда ещё скопировать zip.
 set -euo pipefail
+COPY_TO="${1:-}"
 cd "$(dirname "$0")"
 
 SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
@@ -10,6 +12,7 @@ ANDROID_JAR="$SDK/platforms/$(/bin/ls "$SDK/platforms" | sort -V | tail -1)/andr
 export JAVA_HOME="${JAVA_HOME:-/Applications/Android Studio.app/Contents/jbr/Contents/Home}"
 export PATH="$JAVA_HOME/bin:$PATH"
 NAME=MonjaroPsdWidgetsOverlay
+VERSION=$(grep '^version=' magisk/module.prop | cut -d= -f2)
 OUT=build
 APK_DIR=magisk/system/product/overlay/$NAME
 
@@ -32,5 +35,6 @@ keytool -genkeypair -keystore "$KS" -alias overlay -keyalg RSA -keysize 2048 -va
 "$BT/apksigner" sign --v4-signing-enabled false --ks "$KS" --ks-pass pass:android --out "$APK_DIR/$NAME.apk" "$OUT/aligned.apk"
 "$BT/apksigner" verify "$APK_DIR/$NAME.apk"
 
-(cd magisk && zip -qr "../$OUT/$NAME.zip" META-INF module.prop system)
-echo "Magisk-модуль: $(pwd)/$OUT/$NAME.zip"
+(cd magisk && zip -qr "../$OUT/$NAME-$VERSION.zip" META-INF module.prop system)
+echo "Magisk-модуль: $(pwd)/$OUT/$NAME-$VERSION.zip"
+if [[ -n "$COPY_TO" ]]; then mkdir -p "$(dirname "$COPY_TO")" && cp "$OUT/$NAME-$VERSION.zip" "$COPY_TO"; fi

@@ -21,7 +21,24 @@ public final class GlyCar {
 
     private static volatile IGlyCar sInstance;
 
+    private static final boolean SUPPORTED = probe();
+
     private GlyCar() {}
+
+    /** Есть ли в системе ECarX adaptapi: на машине есть, в эмуляторе нет — там приложение работает без машины. */
+    public static boolean isSupported() {
+        return SUPPORTED;
+    }
+
+    private static boolean probe() {
+        try {
+            Class.forName("com.ecarx.xui.adaptapi.car.Car");
+            return true;
+        } catch (Throwable t) {
+            Log.w(TAG, "ECarX adaptapi не найден: работаем без машины");
+            return false;
+        }
+    }
 
     /**
      * Одно подключение на процесс, как в штатном климате (GlyCar.create без слушателя):
@@ -124,31 +141,6 @@ public final class GlyCar {
             } catch (Throwable t) {
                 Log.w(TAG, "getSensorEvent(0x" + Integer.toHexString(sensorType) + ") failed", t);
                 return 0;
-            }
-        }
-
-        @Override
-        public float getFuelTankCapacityLiters() {
-            try {
-                com.ecarx.xui.adaptapi.car.base.ICarInfo info = mCar.getCarInfoManager();
-                if (info == null) {
-                    return 0f;
-                }
-                float raw = info.getCarInfoFloat(
-                        com.ecarx.xui.adaptapi.car.base.ICarInfo.FLT_INFO_FUEL_CAPACITY);
-                if (raw <= 0f) {
-                    return 0f;
-                }
-                // Часть платформ отдаёт миллилитры — нормализуем в литры.
-                float liters = raw > 200f ? raw / 1000f : raw;
-                // Санити: разумный объём бака 20..150 л, иначе считаем значение недостоверным.
-                if (liters < 20f || liters > 150f) {
-                    return 0f;
-                }
-                return liters;
-            } catch (Throwable t) {
-                Log.w(TAG, "getFuelTankCapacityLiters failed", t);
-                return 0f;
             }
         }
 
