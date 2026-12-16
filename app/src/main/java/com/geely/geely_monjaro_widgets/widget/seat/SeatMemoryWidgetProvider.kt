@@ -52,19 +52,21 @@ abstract class SeatMemoryWidgetProvider : AppWidgetProvider() {
 
     /** Читает активный профиль из машины и обновляет подсветку всех экземпляров. */
     private fun refreshActiveProfile(context: Context) {
-        val manager = AppWidgetManager.getInstance(context)
-        val ids = manager.getAppWidgetIds(ComponentName(context, javaClass))
-        if (ids.isEmpty()) return
         CarCommand.read(context) { car ->
             val raw = car.getIntProperty(CarProperties.SEAT_POSITION_RESTORE, areaId)
             // 0xFF — «состояние неизвестно» (нет связи / функция недоступна). Оставляем
             // прежнюю подсветку: иначе подсветился бы профиль 1, как будто он выбран.
             if (CarProperties.isUnavailable(raw)) return@read
-            val index = CarProperties.seatProfileIndex(raw)
-            for (id in ids) {
-                setSelectedIndex(context, id, index)
-                manager.updateAppWidget(id, buildViews(context, id))
-            }
+            showProfile(context, CarProperties.seatProfileIndex(raw))
+        }
+    }
+
+    /** Подсвечивает профиль на всех экземплярах виджета. */
+    private fun showProfile(context: Context, index: Int) {
+        val manager = AppWidgetManager.getInstance(context)
+        for (id in manager.getAppWidgetIds(ComponentName(context, javaClass))) {
+            setSelectedIndex(context, id, index)
+            manager.updateAppWidget(id, buildViews(context, id))
         }
     }
 
@@ -73,36 +75,22 @@ abstract class SeatMemoryWidgetProvider : AppWidgetProvider() {
         val action = intent.action ?: return
         if (!action.startsWith(actionPrefix)) return
         val profileIndex = intent.getIntExtra(EXTRA_PROFILE_INDEX, -1)
-        if (profileIndex < 0) return
-
-        val appWidgetId =
-            intent.getIntExtra(EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-        if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-            // Мгновенно подсвечиваем выбранную позицию.
-            setSelectedIndex(context, appWidgetId, profileIndex)
-            AppWidgetManager.getInstance(context)
-                .updateAppWidget(appWidgetId, buildViews(context, appWidgetId))
-        }
-
-        sendRestoreWithRetry(context, CarProperties.seatProfileValue(profileIndex))
+        if (profileIndex >= 0) press(context, profileIndex)
     }
 
     /**
-     * Отправляет команду вызова профиля. Повторы нужны потому, что после долгой стоянки
-     * первая команда отклоняется — ЭБУ сиденья ещё спит.
+     * Вызывает профиль — из виджета или с экрана приложения. После долгой стоянки ЭБУ сиденья
+     * ещё спит и первую команду отклоняет, поэтому подсвечиваем, только когда машина её приняла.
      */
-    private fun sendRestoreWithRetry(context: Context, value: Int) {
+    fun press(context: Context, profileIndex: Int) {
         CarCommand.run(
             context = context,
-            pendingResult = goAsync(),
+            button = actionPrefix,
             action = { car ->
-                if (car.setIntProperty(CarProperties.SEAT_POSITION_RESTORE, areaId, value)) {
-                    value
-                } else {
-                    null
-                }
+                val value = CarProperties.seatProfileValue(profileIndex)
+                car.setIntProperty(CarProperties.SEAT_POSITION_RESTORE, areaId, value).takeIf { it }
             },
-            onSuccess = { /* подсветку уже выставили при нажатии */ },
+            onSuccess = { showProfile(context, profileIndex) },
         )
     }
 
@@ -137,7 +125,6 @@ abstract class SeatMemoryWidgetProvider : AppWidgetProvider() {
     ): PendingIntent {
         val extras = Bundle().apply {
             putInt(EXTRA_PROFILE_INDEX, profileIndex)
-            putInt(EXTRA_WIDGET_ID, appWidgetId)
         }
         return CarStateService.actionPendingIntent(
             context,
@@ -158,7 +145,5 @@ abstract class SeatMemoryWidgetProvider : AppWidgetProvider() {
         private const val PREFS_NAME = "seat_memory_widget"
         private const val EXTRA_PROFILE_INDEX =
             "com.geely.geely_monjaro_widgets.extra.PROFILE_INDEX"
-        private const val EXTRA_WIDGET_ID =
-            "com.geely.geely_monjaro_widgets.extra.WIDGET_ID"
     }
 }

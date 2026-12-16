@@ -1,6 +1,7 @@
 package com.geely.geely_monjaro_widgets.core
 
 import com.geely.os.car.IGlyCar
+import kotlin.math.roundToInt
 
 /**
  * Идентификаторы свойств, зон и значений API машины Geely Monjaro.
@@ -28,13 +29,20 @@ object CarProperties {
             STEERING_WHEEL_HEATING,
             SEAT_POSITION_RESTORE,
             AIR_CIRCULATION,
+            AC,
             DEFROST_REAR,
             HDC_SWITCH,
         )
 
-    /** Сенсоры, за которыми следим: топливо и состояния, от которых зависит климат. */
+    /** Сенсоры, за которыми следим: топливо, остаток до ТО и состояния, от которых зависит климат. */
     val WATCHED_SENSORS: IntArray
-        get() = intArrayOf(SENSOR_FUEL_PERCENTAGE, SENSOR_IGNITION, SENSOR_CAR_MODE)
+        get() = intArrayOf(
+            SENSOR_FUEL_PERCENTAGE,
+            SENSOR_SERVICE_DISTANCE,
+            SENSOR_SERVICE_TIME,
+            SENSOR_IGNITION,
+            SENSOR_CAR_MODE,
+        )
 
     // ───── Дворники ─────
     /** GlyCarPropertyIds.SETTING_FUNC_WINDSCREEN_SERVICE_POSITION */
@@ -149,6 +157,10 @@ object CarProperties {
     const val CIRCULATION_INNER = 0x10030101   // рециркуляция (закрытый контур)
     const val CIRCULATION_OUTSIDE = 0x10030102 // забор наружного воздуха
 
+    // ───── Кондиционер ─────
+    /** HVAC_FUNC_AC — toggle 0/1, без зоны. */
+    const val AC = 0x10010300
+
     // ───── Обогрев заднего стекла ─────
     /** Обогрев заднего стекла — toggle 0/1, без areaId. */
     const val DEFROST_REAR = 0x10040300
@@ -202,6 +214,26 @@ object CarProperties {
      */
     fun fuelLiters(percent: Float): Float =
         if (percent > 0f && percent <= 100f) percent / 100f * FUEL_GAUGE_SPAN_L else 0f
+
+    fun fuelText(percent: Float): String {
+        val liters = fuelLiters(percent)
+        return if (liters > 0f) "${percent.roundToInt()}% / ${liters.roundToInt()} л" else "—"
+    }
+
+    // ───── До ТО ─────
+    /** Остаток пробега до ТО, км. */
+    const val SENSOR_SERVICE_DISTANCE = 0x403000
+    /** Остаток времени до ТО: машина считает дни, но API отдаёт их в часах (дни × 24). */
+    const val SENSOR_SERVICE_TIME = 0x403100
+
+    /** Прочерк, если датчик не active: значение тогда — заглушка. Ноль при active — настоящий. */
+    fun serviceKmText(status: String?, km: Float): String =
+        if (isActive(status)) "${km.roundToInt()} км" else "—"
+
+    fun serviceDaysText(status: String?, hours: Float): String =
+        if (isActive(status)) "${(hours / 24f).roundToInt()} дн." else "—"
+
+    private fun isActive(status: String?): Boolean = status.equals("active", ignoreCase = true)
 
     const val SEAT_LEVEL_MAX = 3
 

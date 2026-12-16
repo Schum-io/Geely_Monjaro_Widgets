@@ -81,16 +81,24 @@ public final class GlyCar {
                 ((IConnectable) car).registerConnectWatcher(new IConnectable.IConnectWatcher() {
                     @Override
                     public void onConnected() {
-                        mConnected = true;
+                        setConnected(true);
                     }
 
                     @Override
                     public void onDisConnected() {
-                        mConnected = false;
+                        setConnected(false);
                     }
                 });
             } else {
                 mConnected = true;
+            }
+        }
+
+        /** Подписчики перечитывают состояние: о самой связи машина событий не шлёт. */
+        private void setConnected(boolean connected) {
+            mConnected = connected;
+            for (GlyCarValueWatcher watcher : mWatchers.keySet()) {
+                watcher.onPropertyChanged(0, 0);
             }
         }
 
@@ -141,6 +149,18 @@ public final class GlyCar {
             } catch (Throwable t) {
                 Log.w(TAG, "getSensorEvent(0x" + Integer.toHexString(sensorType) + ") failed", t);
                 return 0;
+            }
+        }
+
+        @Override
+        public String sensorStatus(int sensorType) {
+            try {
+                ISensor sensor = mCar.getSensorManager();
+                Object status = sensor == null ? null : sensor.isSensorSupported(sensorType);
+                return status == null ? null : String.valueOf(status);
+            } catch (Throwable t) {
+                Log.w(TAG, "isSensorSupported(0x" + Integer.toHexString(sensorType) + ") failed", t);
+                return null;
             }
         }
 

@@ -36,7 +36,7 @@ class TrunkWidgetProvider : ToggleCarWidgetProvider() {
         if (active) R.drawable.ic_trunk_on else R.drawable.ic_trunk_off
 
     companion object {
-        private const val ACTION_TOGGLE_TRUNK =
+        const val ACTION_TOGGLE_TRUNK =
             "com.geely.geely_monjaro_widgets.action.TOGGLE_TRUNK"
 
         /** Последняя пауза была при закрытии. Как флаг штатной панели — только в памяти. */
