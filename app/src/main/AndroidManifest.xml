@@ -11,8 +11,6 @@
 
     <application
         android:allowBackup="true"
-        android:dataExtractionRules="@xml/data_extraction_rules"
-        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -152,6 +150,18 @@
         </receiver>
 
         <receiver
+            android:name=".widget.climate.AirConditionerWidgetProvider"
+            android:exported="false"
+            android:label="@string/ac_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/ac_widget_info" />
+        </receiver>
+
+        <receiver
             android:name=".widget.climate.RearDefrostWidgetProvider"
             android:exported="false"
             android:label="@string/rear_defrost_label">
@@ -173,6 +183,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/hill_descent_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.maintenance.MaintenanceWidgetProvider"
+            android:exported="false"
+            android:label="@string/maintenance_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/maintenance_widget_info" />
         </receiver>
 
         <!-- Лаунчер берёт подпись группы в списке виджетов из подписи последнего

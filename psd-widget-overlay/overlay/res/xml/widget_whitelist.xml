@@ -23,8 +23,10 @@
         <appwidget launcher:displayType="psd" launcher:name="WiperService" launcher:widgetClassName="com.geely.geely_monjaro_widgets.widget.wipers.WiperServiceWidgetProvider" launcher:widgetPackageName="com.geely.geely_monjaro_widgets" />
         <appwidget launcher:displayType="psd" launcher:name="Trunk" launcher:widgetClassName="com.geely.geely_monjaro_widgets.widget.trunk.TrunkWidgetProvider" launcher:widgetPackageName="com.geely.geely_monjaro_widgets" />
         <appwidget launcher:displayType="psd" launcher:name="Recirculation" launcher:widgetClassName="com.geely.geely_monjaro_widgets.widget.climate.RecirculationWidgetProvider" launcher:widgetPackageName="com.geely.geely_monjaro_widgets" />
+        <appwidget launcher:displayType="psd" launcher:name="AirConditioner" launcher:widgetClassName="com.geely.geely_monjaro_widgets.widget.climate.AirConditionerWidgetProvider" launcher:widgetPackageName="com.geely.geely_monjaro_widgets" />
         <appwidget launcher:displayType="psd" launcher:name="RearDefrost" launcher:widgetClassName="com.geely.geely_monjaro_widgets.widget.climate.RearDefrostWidgetProvider" launcher:widgetPackageName="com.geely.geely_monjaro_widgets" />
         <appwidget launcher:displayType="psd" launcher:name="HillDescent" launcher:widgetClassName="com.geely.geely_monjaro_widgets.widget.drive.HillDescentWidgetProvider" launcher:widgetPackageName="com.geely.geely_monjaro_widgets" />
         <appwidget launcher:displayType="psd" launcher:name="Fuel" launcher:widgetClassName="com.geely.geely_monjaro_widgets.widget.fuel.FuelWidgetProvider" launcher:widgetPackageName="com.geely.geely_monjaro_widgets" />
+        <appwidget launcher:displayType="psd" launcher:name="Maintenance" launcher:widgetClassName="com.geely.geely_monjaro_widgets.widget.maintenance.MaintenanceWidgetProvider" launcher:widgetPackageName="com.geely.geely_monjaro_widgets" />
     </psd>
 </whitelist>

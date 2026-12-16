@@ -20,6 +20,7 @@ import android.os.Looper
 import android.util.Log
 import com.geely.geely_monjaro_widgets.R
 import com.geely.geely_monjaro_widgets.core.CarProperties
+import com.geely.geely_monjaro_widgets.widget.climate.AirConditionerWidgetProvider
 import com.geely.geely_monjaro_widgets.widget.climate.DriverSeatHeatWidgetProvider
 import com.geely.geely_monjaro_widgets.widget.climate.DriverSeatVentWidgetProvider
 import com.geely.geely_monjaro_widgets.widget.climate.PassengerSeatHeatWidgetProvider
@@ -29,6 +30,7 @@ import com.geely.geely_monjaro_widgets.widget.climate.RecirculationWidgetProvide
 import com.geely.geely_monjaro_widgets.widget.climate.SteeringWheelHeatWidgetProvider
 import com.geely.geely_monjaro_widgets.widget.drive.HillDescentWidgetProvider
 import com.geely.geely_monjaro_widgets.widget.fuel.FuelWidgetProvider
+import com.geely.geely_monjaro_widgets.widget.maintenance.MaintenanceWidgetProvider
 import com.geely.geely_monjaro_widgets.widget.seat.DriverSeatMemoryWidgetProvider
 import com.geely.geely_monjaro_widgets.widget.seat.PassengerSeatMemoryWidgetProvider
 import com.geely.geely_monjaro_widgets.widget.trunk.TrunkWidgetProvider
@@ -81,8 +83,7 @@ class CarStateService : Service() {
     /**
      * Вызывает провайдер напрямую, как штатный климат вызывает команду из обработчика
      * нажатия. sendBroadcast шёл через системную очередь, которая в первые минуты после
-     * запуска машины задерживала клик. goAsync() вне broadcast возвращает null — CarCommand
-     * это допускает.
+     * запуска машины задерживала клик.
      */
     private fun deliver(intent: Intent) {
         try {
@@ -106,10 +107,12 @@ class CarStateService : Service() {
         }
     }
 
-    /** Топливо → виджет топлива; зажигание и режим машины → кнопки климата (hvacEnable). */
+    /** Топливо → виджет топлива; остаток до ТО → виджет ТО; зажигание и режим машины → кнопки климата (hvacEnable). */
     private val sensorWatcher = GlyCarSensorWatcher { sensorType, _ ->
         when (sensorType) {
             CarProperties.SENSOR_IGNITION, CarProperties.SENSOR_CAR_MODE -> CLIMATE_PROVIDERS.forEach(::updateProvider)
+            CarProperties.SENSOR_SERVICE_DISTANCE, CarProperties.SENSOR_SERVICE_TIME ->
+                updateProvider(MaintenanceWidgetProvider::class.java)
             else -> updateProvider(FuelWidgetProvider::class.java)
         }
     }
@@ -127,6 +130,7 @@ class CarStateService : Service() {
         )
         CarProperties.STEERING_WHEEL_HEATING -> listOf(SteeringWheelHeatWidgetProvider::class.java)
         CarProperties.AIR_CIRCULATION -> listOf(RecirculationWidgetProvider::class.java)
+        CarProperties.AC -> listOf(AirConditionerWidgetProvider::class.java)
         CarProperties.DEFROST_REAR -> listOf(RearDefrostWidgetProvider::class.java)
         CarProperties.HDC_SWITCH -> listOf(HillDescentWidgetProvider::class.java)
         CarProperties.SEAT_POSITION_RESTORE -> listOf(
@@ -185,6 +189,7 @@ class CarStateService : Service() {
             PassengerSeatVentWidgetProvider::class.java,
             SteeringWheelHeatWidgetProvider::class.java,
             RecirculationWidgetProvider::class.java,
+            AirConditionerWidgetProvider::class.java,
             RearDefrostWidgetProvider::class.java,
         )
         private const val CHANNEL_ID = "car_state_sync"

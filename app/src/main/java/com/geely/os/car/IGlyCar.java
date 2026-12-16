@@ -17,6 +17,9 @@ public interface IGlyCar {
     /** Событие сенсора-состояния (например зажигание 0x200100, режим машины 0x201400). */
     int getSensorEvent(int sensorType);
 
+    /** Имя FunctionStatus сенсора, как в [supportStatus]: отличает реальный 0 от «нет данных». */
+    String sensorStatus(int sensorType);
+
     /**
      * Имя FunctionStatus: "active" | "notactive" | "notavailable" | "error",
      * либо null, если определить не удалось. Возвращаем строку, а не boolean:

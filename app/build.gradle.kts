@@ -4,6 +4,9 @@ plugins {
 }
 
 val appVersionName = "1.3.0"
+/** Версия Magisk-модуля, который вшит в приложение. */
+val psdModuleVersion = rootProject.file("psd-widget-overlay/magisk/module.prop").readLines()
+    .first { it.startsWith("version=") }.substringAfter('=')
 
 android {
     namespace = "com.geely.geely_monjaro_widgets"
@@ -19,8 +22,7 @@ android {
         targetSdk = 36
         versionCode = 8
         versionName = appVersionName
-
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "PSD_MODULE_VERSION", "\"$psdModuleVersion\"")
     }
 
     signingConfigs {
@@ -39,7 +41,7 @@ android {
         release {
             signingConfig = signingConfigs.findByName("release")
             optimization {
-                enable = false
+                enable = true
             }
         }
     }
@@ -47,8 +49,12 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+    testOptions {
+        unitTests.isReturnDefaultValues = true // android.util.Log в тестах ничего не делает
+    }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -69,10 +75,29 @@ val psdModule = tasks.register<PsdModuleTask>("psdModule") {
     argumentProviders.add { listOf(outputDir.get().file("psd_module.zip").asFile.path) }
 }
 
+/** Кладёт CHANGELOG.md в assets — экран «История версий». */
+abstract class ChangelogAssetTask : DefaultTask() {
+    @get:InputFile
+    abstract val changelog: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        changelog.get().asFile.copyTo(outputDir.get().file("CHANGELOG.md").asFile, overwrite = true)
+    }
+}
+
+val changelogAsset = tasks.register<ChangelogAssetTask>("changelogAsset") {
+    changelog.set(rootProject.file("CHANGELOG.md"))
+}
+
 // Имя выходного APK: monjaro-widgets-<version>.apk
 androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(psdModule, PsdModuleTask::outputDir)
+        variant.sources.assets?.addGeneratedSourceDirectory(changelogAsset, ChangelogAssetTask::outputDir)
         variant.outputs.forEach { output ->
             (output as? com.android.build.api.variant.impl.VariantOutputImpl)
                 ?.outputFileName?.set("monjaro-widgets-$appVersionName.apk")
@@ -87,14 +112,6 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
-    implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.lifecycle.runtime.ktx)
     testImplementation(libs.junit)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(libs.androidx.junit)
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
-    debugImplementation(libs.androidx.compose.ui.tooling)
 }

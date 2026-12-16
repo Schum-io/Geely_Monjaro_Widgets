@@ -25,11 +25,12 @@ case "$BUMP" in
 esac
 ver="$major.$minor.$patch"
 
-grep -qx "## $ver" CHANGELOG.md || { echo "В CHANGELOG.md нет раздела «## $ver»"; exit 1; }
+grep -qx "## $ver" CHANGELOG.md || { echo "В CHANGELOG.md нет раздела «## ${ver}»"; exit 1; }
 git rev-parse -q --verify "refs/tags/v$ver" >/dev/null && { echo "Тег v$ver уже есть"; exit 1; }
 
 perl -pi -e "s/^val appVersionName = \".*\"/val appVersionName = \"$ver\"/; s/^( *versionCode = )\d+\$/\${1}$((code + 1))/" "$F"
 git commit -m "chore(release): $ver" -- "$F" CHANGELOG.md
 git tag "v$ver"
-git push origin HEAD "v$ver"
+# Всё или ничего: иначе при отставшем main ушёл бы только тег, и CI собрал бы старый код.
+git push --atomic origin HEAD "v$ver"
 echo "Релиз $cur → $ver (versionCode $((code + 1))): сборка идёт в GitHub Actions."

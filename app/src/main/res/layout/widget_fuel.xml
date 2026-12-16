@@ -22,6 +22,7 @@
             android:contentDescription="circle" />
 
         <ImageView
+            android:id="@+id/fuelIcon"
             android:layout_width="38dp"
             android:layout_height="38dp"
             android:layout_gravity="center"

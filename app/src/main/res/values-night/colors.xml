@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="widget_label_text">#FFFFFFFF</color>
+    <color name="widget_fuel_low">#FFFF5252</color>
 </resources>
