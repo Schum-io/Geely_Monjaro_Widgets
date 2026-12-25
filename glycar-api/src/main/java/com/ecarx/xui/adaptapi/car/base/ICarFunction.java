@@ -3,12 +3,8 @@ package com.ecarx.xui.adaptapi.car.base;
 import com.ecarx.xui.adaptapi.FunctionStatus;
 
 public interface ICarFunction {
-    int getFunctionValue(int propertyId);
     int getFunctionValue(int propertyId, int areaId);
-    boolean setFunctionValue(int propertyId, int value);
     boolean setFunctionValue(int propertyId, int areaId, int value);
-
-    FunctionStatus isFunctionSupported(int propertyId);
 
     /** Перегрузка с зоной — статус функции для конкретного места (напр. сиденья). */
     FunctionStatus isFunctionSupported(int propertyId, int areaId);

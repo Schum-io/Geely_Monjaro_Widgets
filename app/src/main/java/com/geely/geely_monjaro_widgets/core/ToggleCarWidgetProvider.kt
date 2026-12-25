@@ -6,9 +6,6 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.drawable.Drawable
 import android.widget.RemoteViews
 import com.geely.geely_monjaro_widgets.R
 import com.geely.geely_monjaro_widgets.service.CarStateService
@@ -50,6 +47,9 @@ abstract class ToggleCarWidgetProvider : AppWidgetProvider() {
     /** Ресурс иконки для активного / неактивного состояния. */
     protected abstract fun iconRes(active: Boolean): Int
 
+    /** Круг включённого состояния. */
+    protected open val activeCircleRes: Int = R.drawable.climate_circle_on
+
     /**
      * Доступна ли функция физически прямо сейчас. По умолчанию да; переопределяется
      * там, где машина принимает запись, но эффекта не будет (напр. обогрев стекла на
@@ -72,36 +72,47 @@ abstract class ToggleCarWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action != actionName) return
+        if (intent.action == actionName) press(context)
+    }
 
+    /** Рисовать ли включённым: функция включена и физически работает. */
+    fun isOn(car: IGlyCar): Boolean = isAvailable(car) && isActive(car)
+
+    /**
+     * Нажатие — из виджета или с экрана приложения. [onAccepted] получает новое состояние,
+     * как только машина приняла команду.
+     */
+    fun press(context: Context, onAccepted: (Boolean) -> Unit = {}) {
         CarCommand.run(
             context = context,
-            pendingResult = goAsync(),
+            button = actionName,
             action = { car ->
                 val active = isActive(car)
                 // Доступность проверяем после записи: на заглушённой машине свойство
                 // запись принимает, но физически функция не отработает.
                 if (toggle(car, active)) isAvailable(car) && activeAfterToggle(active) else null
             },
-            onSuccess = { shown -> updateIcon(context, shown) },
+            onSuccess = { shown ->
+                updateIcon(context, shown)
+                onAccepted(shown)
+            },
         )
     }
 
     /** Читает актуальное состояние и обновляет внешний вид виджета. */
     private fun refreshState(context: Context) {
         CarCommand.read(context) { car ->
-            updateIcon(context, isAvailable(car) && isActive(car))
+            updateIcon(context, isOn(car))
         }
     }
 
     private fun updateIcon(context: Context, active: Boolean) {
         val appWidgetManager = AppWidgetManager.getInstance(context)
         val thisWidget = ComponentName(context, javaClass)
-        val bitmap = drawableToBitmap(context.getDrawable(iconRes(active))!!)
-        val circleRes = if (active) R.drawable.climate_circle_on else R.drawable.climate_circle_off
+        val circleRes = if (active) activeCircleRes else R.drawable.climate_circle_off
         for (id in appWidgetManager.getAppWidgetIds(thisWidget)) {
             val views = buildViews(context, id)
-            views.setImageViewBitmap(iconViewId, bitmap)
+            views.setImageViewResource(iconViewId, iconRes(active))
             views.setImageViewResource(R.id.stateCircle, circleRes)
             appWidgetManager.updateAppWidget(id, views)
         }
@@ -121,13 +132,4 @@ abstract class ToggleCarWidgetProvider : AppWidgetProvider() {
             actionName,
             uniqueTag = "$actionName/$requestCode",
         )
-
-    private fun drawableToBitmap(drawable: Drawable): Bitmap {
-        val size = 192
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        drawable.setBounds(0, 0, size, size)
-        drawable.draw(canvas)
-        return bitmap
-    }
 }

@@ -4,8 +4,6 @@
     <!-- Дворники -->
     <string name="wiper_service_widget_content_description">Сервисный режим дворников</string>
     <string name="wiper_service_label">Сервисный режим дворников</string>
-    <string name="wiper_service_on">Включён</string>
-    <string name="wiper_service_off">Выключен</string>
 
     <!-- Багажник -->
     <string name="trunk_widget_content_description">Открыть или закрыть багажник</string>
@@ -33,11 +31,14 @@
     <string name="climate_steering">Руль</string>
     <string name="recirc_label">Рециркуляция</string>
     <string name="recirc_widget_content_description">Переключить рециркуляцию воздуха</string>
+    <string name="ac_label">Кондиционер (A/C)</string>
+    <string name="ac_widget_content_description">Переключить кондиционер</string>
     <string name="rear_defrost_label">Обогрев заднего стекла</string>
     <string name="rear_defrost_widget_content_description">Переключить обогрев заднего стекла</string>
     <string name="hill_descent_label">Помощь при спуске</string>
     <string name="hill_descent_widget_content_description">Переключить помощь при спуске</string>
     <string name="fuel_label">Топливо</string>
+    <string name="maintenance_label">До ТО</string>
 
     <!-- О приложении -->
     <string name="about_title">О приложении</string>

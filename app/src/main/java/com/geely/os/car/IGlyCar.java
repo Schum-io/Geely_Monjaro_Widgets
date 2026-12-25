@@ -17,11 +17,8 @@ public interface IGlyCar {
     /** Событие сенсора-состояния (например зажигание 0x200100, режим машины 0x201400). */
     int getSensorEvent(int sensorType);
 
-    /**
-     * Ёмкость топливного бака в литрах из данных машины (ICarInfo). 0, если машина
-     * не сообщает значение — тогда используется запасная константа.
-     */
-    float getFuelTankCapacityLiters();
+    /** Имя FunctionStatus сенсора, как в [supportStatus]: отличает реальный 0 от «нет данных». */
+    String sensorStatus(int sensorType);
 
     /**
      * Имя FunctionStatus: "active" | "notactive" | "notavailable" | "error",

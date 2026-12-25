@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Одноцветный слой для тематических иконок: тот же рисунок контурами -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M35,31 H73 A9,9 0 0 1 82,40 V68 A9,9 0 0 1 73,77 H35 A9,9 0 0 1 26,68 V40 A9,9 0 0 1 35,31 Z" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.6"/>
+    <path android:pathData="M33,49 L36,43 L72,43 L75,49" android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.6" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M42,51 H66 A4,4 0 0 1 70,55 V63 A4,4 0 0 1 66,67 H42 A4,4 0 0 1 38,63 V55 A4,4 0 0 1 42,51 Z" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.2"/>
+    <path android:pathData="M44,54.5 V63.5 M49,54.5 V63.5 M54,54.5 V63.5 M59,54.5 V63.5 M64,54.5 V63.5" android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.6" android:strokeLineCap="round"/>
+</vector>

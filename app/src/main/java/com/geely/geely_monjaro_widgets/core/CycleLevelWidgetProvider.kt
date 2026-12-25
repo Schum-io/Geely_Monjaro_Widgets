@@ -6,9 +6,6 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.drawable.Drawable
 import android.util.TypedValue
 import android.widget.RemoteViews
 import com.geely.geely_monjaro_widgets.R
@@ -29,10 +26,10 @@ abstract class CycleLevelWidgetProvider : AppWidgetProvider() {
     protected abstract val actionName: String
 
     /** Id свойства машины (он же база кодирования уровня). */
-    protected abstract val propertyId: Int
+    abstract val propertyId: Int
 
     /** Зона: водитель (0x1) / пассажир (0x4), либо null для свойств без зоны (руль). */
-    protected abstract val areaId: Int?
+    abstract val areaId: Int?
 
     /** Подпись сверху (роль: водитель/пассажир). */
     protected abstract val topLabelRes: Int
@@ -77,11 +74,21 @@ abstract class CycleLevelWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action != actionName) return
+        if (intent.action == actionName) press(context)
+    }
 
+    /** Уровень, который рисуем: 0, если функция выключена или физически не работает. */
+    fun level(car: IGlyCar): Int =
+        if (isAvailable(car)) CarProperties.decodeSeatLevel(propertyId, readEncoded(car)) else 0
+
+    /**
+     * Нажатие — из виджета или с экрана приложения. [onAccepted] получает новый уровень,
+     * как только машина приняла команду.
+     */
+    fun press(context: Context, onAccepted: (Int) -> Unit = {}) {
         CarCommand.run(
             context = context,
-            pendingResult = goAsync(),
+            button = actionName,
             action = { car ->
                 val enabled = ModeConfig.enabledLevels(context, propertyId, areaId)
                 val next = CarProperties.nextLevel(propertyId, readEncoded(car), enabled, autoExitsToOff)
@@ -92,14 +99,16 @@ abstract class CycleLevelWidgetProvider : AppWidgetProvider() {
                     null
                 }
             },
-            onSuccess = { level -> updateIcon(context, level) },
+            onSuccess = { level ->
+                updateIcon(context, level)
+                onAccepted(level)
+            },
         )
     }
 
     private fun refreshLevel(context: Context) {
         CarCommand.read(context) { car ->
-            val level = if (isAvailable(car)) CarProperties.decodeSeatLevel(propertyId, readEncoded(car)) else 0
-            updateIcon(context, level)
+            updateIcon(context, level(car))
         }
     }
 
@@ -121,11 +130,10 @@ abstract class CycleLevelWidgetProvider : AppWidgetProvider() {
     private fun updateIcon(context: Context, level: Int) {
         val appWidgetManager = AppWidgetManager.getInstance(context)
         val thisWidget = ComponentName(context, javaClass)
-        val bitmap = drawableToBitmap(context.getDrawable(iconRes(level))!!)
         val circleRes = if (level > 0) activeCircleRes else R.drawable.climate_circle_off
         for (id in appWidgetManager.getAppWidgetIds(thisWidget)) {
             val views = buildViews(context, id)
-            views.setImageViewBitmap(iconViewId, bitmap)
+            views.setImageViewResource(iconViewId, iconRes(level))
             views.setImageViewResource(R.id.climateCircle, circleRes)
             appWidgetManager.updateAppWidget(id, views)
         }
@@ -151,13 +159,4 @@ abstract class CycleLevelWidgetProvider : AppWidgetProvider() {
             actionName,
             uniqueTag = "$actionName/$requestCode",
         )
-
-    private fun drawableToBitmap(drawable: Drawable): Bitmap {
-        val size = 192
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        drawable.setBounds(0, 0, size, size)
-        drawable.draw(canvas)
-        return bitmap
-    }
 }

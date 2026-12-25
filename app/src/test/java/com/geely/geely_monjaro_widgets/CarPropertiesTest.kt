@@ -157,4 +157,22 @@ class CarPropertiesTest {
         // неизвестное значение → OFF
         assertEquals(0, CarProperties.nextLevel(heat, 0xFF, all, autoToOff = false))
     }
+
+    @Test
+    fun fuel_liters_share_scale_with_car_percent() {
+        assertEquals(8.25f, CarProperties.fuelLiters(15f), 0.01f)
+        assertEquals(55f, CarProperties.fuelLiters(100f), 0.01f)
+        assertEquals(0.55f, CarProperties.fuelLiters(1f), 0.01f)
+        assertEquals(0f, CarProperties.fuelLiters(0f), 0.01f)
+        assertEquals(0f, CarProperties.fuelLiters(255f), 0.01f)
+    }
+
+    @Test
+    fun service_texts_show_km_and_days_only_from_active_sensor() {
+        assertEquals("1601 км", CarProperties.serviceKmText("active", 1601f))
+        assertEquals("90 дн.", CarProperties.serviceDaysText("active", 2160f))
+        assertEquals("0 км", CarProperties.serviceKmText("active", 0f))
+        assertEquals("—", CarProperties.serviceKmText("notavailable", 100f))
+        assertEquals("—", CarProperties.serviceDaysText(null, 0f))
+    }
 }

@@ -3,6 +3,7 @@ package com.ecarx.xui.adaptapi.car.sensor;
 public interface ISensor {
     float getSensorLatestValue(int sensorType);
     int getSensorEvent(int sensorType);
+    com.ecarx.xui.adaptapi.FunctionStatus isSensorSupported(int sensorType);
 
     /** Подписка на изменения значения сенсора. Сигнатуры совпадают с рантаймом ECARX. */
     boolean registerListener(ISensorListener listener, int sensorType);

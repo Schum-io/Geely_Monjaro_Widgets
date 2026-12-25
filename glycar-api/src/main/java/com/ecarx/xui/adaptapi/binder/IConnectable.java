@@ -7,5 +7,4 @@ public interface IConnectable {
     }
 
     void registerConnectWatcher(IConnectWatcher watcher);
-    void disconnect();
 }
