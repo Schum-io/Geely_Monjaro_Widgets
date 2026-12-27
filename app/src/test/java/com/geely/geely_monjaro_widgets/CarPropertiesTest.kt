@@ -157,4 +157,46 @@ class CarPropertiesTest {
         // неизвестное значение → OFF
         assertEquals(0, CarProperties.nextLevel(heat, 0xFF, all, autoToOff = false))
     }
+
+    @Test
+    fun fuel_liters_without_reserve_share_scale_with_car_percent() {
+        assertEquals(8.25f, CarProperties.fuelLiters(15f, withReserve = false), 0.01f)
+        assertEquals(55f, CarProperties.fuelLiters(100f, withReserve = false), 0.01f)
+        assertEquals(0.55f, CarProperties.fuelLiters(1f, withReserve = false), 0.01f)
+    }
+
+    @Test
+    fun fuel_liters_with_reserve_count_whole_tank() {
+        assertEquals(35.05f, CarProperties.fuelLiters(51f, withReserve = true), 0.01f)
+        assertEquals(62f, CarProperties.fuelLiters(100f, withReserve = true), 0.01f)
+    }
+
+    @Test
+    fun fuel_text_is_dash_without_valid_percent() {
+        for (withReserve in listOf(true, false)) {
+            assertEquals("—", CarProperties.fuelText(0f, withReserve))
+            assertEquals("—", CarProperties.fuelText(255f, withReserve))
+        }
+        assertEquals("51% / 28 л", CarProperties.fuelText(51f, withReserve = false))
+        assertEquals("51% / 35 л", CarProperties.fuelText(51f, withReserve = true))
+    }
+
+    @Test
+    fun fuel_is_low_below_15_percent_but_not_without_data() {
+        assertEquals("14% / 8 л", CarProperties.fuelText(14f, withReserve = false))
+        assertTrue(CarProperties.isFuelLow(14f))
+        assertTrue(CarProperties.isFuelLow(1f))
+        assertFalse(CarProperties.isFuelLow(15f))
+        assertFalse(CarProperties.isFuelLow(0f))
+        assertFalse(CarProperties.isFuelLow(255f))
+    }
+
+    @Test
+    fun service_texts_show_km_and_days_only_from_active_sensor() {
+        assertEquals("1601 км", CarProperties.serviceKmText("active", 1601f))
+        assertEquals("90 дн.", CarProperties.serviceDaysText("active", 2160f))
+        assertEquals("0 км", CarProperties.serviceKmText("active", 0f))
+        assertEquals("—", CarProperties.serviceKmText("notavailable", 100f))
+        assertEquals("—", CarProperties.serviceDaysText(null, 0f))
+    }
 }
