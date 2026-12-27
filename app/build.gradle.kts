@@ -3,7 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-val appVersionName = "1.3.0"
+val appVersionName = "1.4.0"
 /** Версия Magisk-модуля, который вшит в приложение. */
 val psdModuleVersion = rootProject.file("psd-widget-overlay/magisk/module.prop").readLines()
     .first { it.startsWith("version=") }.substringAfter('=')
@@ -20,7 +20,7 @@ android {
         applicationId = "com.geely.geely_monjaro_widgets"
         minSdk = 28
         targetSdk = 36
-        versionCode = 8
+        versionCode = 9
         versionName = appVersionName
         buildConfigField("String", "PSD_MODULE_VERSION", "\"$psdModuleVersion\"")
     }
